@@ -214,6 +214,30 @@
       "MISSING_PAYEE": "Row {row}: the transaction has no description.",
       "AMBIGUOUS_AMOUNT": "{count} amount(s) with 3 digits after a single separator: {asDecimal} read as decimal, {asThousands} as thousands (file decimal separator: {separator}).",
       "UNPARSED_TAGS": "Some OFX tags could not be read."
+    },
+    "edit_transaction": "Edit Transaction",
+    "tx_edit_subtitle": "Fix the details or delete this entry. Account balances are adjusted for you.",
+    "open_tx_aria": "Open entry: {name}",
+    "delete_transaction": "Delete",
+    "delete_transfer": "Delete transfer",
+    "delete_confirm": "Tap again to delete",
+    "transfer_hint": "Moves money between your own accounts without counting as income or expense. To pay a card statement, transfer from your bank account to the card.",
+    "transfer_from_label": "From account",
+    "transfer_to_label": "To account",
+    "transfer_description_label": "Description (optional)",
+    "transfer_description_placeholder": "e.g. Card statement, Savings...",
+    "transfer_detail_subtitle": "Deleting it removes both sides and restores the two balances.",
+    "import_pick_file": "Choose file (CSV or OFX)",
+    "import_file_loaded": "Loaded: {name}",
+    "err_import_file_read": "Could not read this file. Try pasting its text instead.",
+    "ledger_err": {
+      "TX_NOT_FOUND": "This entry no longer exists.",
+      "TX_NOT_EDITABLE": "This entry belongs to an installment plan, bill, split or piggy bank and cannot be changed here.",
+      "ACCOUNT_NOT_FOUND": "Account not found.",
+      "INVALID_AMOUNT": "Invalid value.",
+      "INVALID_DATE": "Invalid date.",
+      "SAME_ACCOUNT": "Choose two different accounts.",
+      "GENERIC": "Could not save. Nothing was changed."
     }
   },
   "credit_cards": {

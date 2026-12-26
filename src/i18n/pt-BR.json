@@ -214,6 +214,30 @@
       "MISSING_PAYEE": "Linha {row}: transação sem descrição.",
       "AMBIGUOUS_AMOUNT": "{count} valor(es) com 3 dígitos após um único separador: {asDecimal} lido(s) como decimal, {asThousands} como milhar (separador decimal do arquivo: {separator}).",
       "UNPARSED_TAGS": "Algumas tags do OFX não puderam ser lidas."
+    },
+    "edit_transaction": "Editar Transação",
+    "tx_edit_subtitle": "Corrija os dados ou exclua este lançamento. Os saldos das contas são ajustados sozinhos.",
+    "open_tx_aria": "Abrir lançamento: {name}",
+    "delete_transaction": "Excluir",
+    "delete_transfer": "Excluir transferência",
+    "delete_confirm": "Toque de novo para excluir",
+    "transfer_hint": "Move dinheiro entre as suas próprias contas sem contar como receita nem despesa. Para pagar a fatura do cartão, transfira da conta do banco para o cartão.",
+    "transfer_from_label": "Conta de origem",
+    "transfer_to_label": "Conta de destino",
+    "transfer_description_label": "Descrição (opcional)",
+    "transfer_description_placeholder": "Ex: Fatura do cartão, Poupança...",
+    "transfer_detail_subtitle": "Ao excluir, os dois lados saem e os dois saldos voltam ao que eram.",
+    "import_pick_file": "Escolher arquivo (CSV ou OFX)",
+    "import_file_loaded": "Carregado: {name}",
+    "err_import_file_read": "Não foi possível ler este arquivo. Tente colar o texto dele.",
+    "ledger_err": {
+      "TX_NOT_FOUND": "Este lançamento não existe mais.",
+      "TX_NOT_EDITABLE": "Este lançamento faz parte de um parcelamento, conta recorrente, divisão ou cofrinho e não pode ser alterado aqui.",
+      "ACCOUNT_NOT_FOUND": "Conta não encontrada.",
+      "INVALID_AMOUNT": "Valor inválido.",
+      "INVALID_DATE": "Data inválida.",
+      "SAME_ACCOUNT": "Escolha duas contas diferentes.",
+      "GENERIC": "Não foi possível salvar. Nada foi alterado."
     }
   },
   "credit_cards": {

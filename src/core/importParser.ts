@@ -906,6 +906,24 @@ const OFX_NAMED_ENTITIES: Record<string, string> = {
   apos: "'",
 };
 
+/**
+ * Turns the bytes of a statement file into text.
+ *
+ * Brazilian banks still export many CSV and OFX files in Windows-1252 (Latin-1), where
+ * "ã" or "ç" are single bytes that are invalid UTF-8. The file is read as UTF-8 when it
+ * is valid UTF-8 and as Windows-1252 otherwise, so accented payees survive either way.
+ * A leading UTF-8 byte order mark is dropped.
+ */
+export function decodeStatementBytes(bytes: Uint8Array): string {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder('windows-1252').decode(bytes);
+  }
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 /** Single-pass entity decoding: '&amp;lt;' -> '&lt;' (never double-decoded to '<'). */
 export function decodeOfxEntities(text: string): string {
   return text.replace(/&(amp|lt|gt|quot|apos);/gi, (_whole, name: string) => OFX_NAMED_ENTITIES[name.toLowerCase()]);

@@ -1,6 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
+import {
+  balanceEffectCents,
+  canDeleteTransaction,
+  canEditTransaction,
+  createTransfer,
+  deleteTransaction,
+  isLedgerError,
+  updateTransaction,
+} from '../db/ledger';
 import { useTranslation } from '../i18n';
 import type {
   Account,
@@ -14,6 +23,7 @@ import { applyAutoRules, filterDuplicateTransactions } from '../core/autoRules';
 import { getLocalTodayISO, formatDateForLocale } from '../core/dates';
 import { parseDayOfMonth, getCurrencySymbol } from '../core/accountForms';
 import {
+  decodeStatementBytes,
   parseImportFile,
   type ImportRowWarning,
   type ImportTransactionDraft,
@@ -32,6 +42,7 @@ import {
   Coins,
   FileText,
   Building2,
+  Trash2,
 } from 'lucide-react';
 
 export interface AccountsViewProps {
@@ -46,6 +57,27 @@ const ACCOUNT_TYPE_ICONS: Record<AccountType, React.ReactNode> = {
   investment: <TrendingUp className="w-4 h-4 text-info" />,
   cash: <Coins className="w-4 h-4 text-success" />,
 };
+
+/** Integer cents as the plain decimal text the amount field expects ("1234,56" / "1234.56"). */
+function centsToInputText(cents: number, locale: string): string {
+  const abs = Math.abs(cents);
+  const whole = Math.trunc(abs / 100);
+  const fraction = String(abs % 100).padStart(2, '0');
+  return `${whole}${locale === 'pt-BR' ? ',' : '.'}${fraction}`;
+}
+
+/** Reads a picked statement file as raw bytes (the text encoding is detected afterwards). */
+function readFileAsBytes(file: Blob): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === 'function') {
+    return file.arrayBuffer().then((buffer) => new Uint8Array(buffer));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(file);
+  });
+}
 
 export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) => {
   const { t, language } = useTranslation();
@@ -75,6 +107,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   const [txCategoryId, setTxCategoryId] = useState('');
   const [txNotes, setTxNotes] = useState('');
   const [autoRuleApplied, setAutoRuleApplied] = useState<string | null>(null);
+  const [txToAccountId, setTxToAccountId] = useState('');
+  const [txError, setTxError] = useState<string | null>(null);
+  // Row being edited (plain income/expense) or inspected (transfer); null while creating.
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [transferDetail, setTransferDetail] = useState<Transaction | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Add Account Form
   const [newAccName, setNewAccName] = useState('');
@@ -91,6 +129,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   const [importDrafts, setImportDrafts] = useState<ImportTransactionDraft[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [importStats, setImportStats] = useState<{ duplicates: number; invalid: number } | null>(null);
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   // Total balance
   const totalBalanceCents = useMemo(() => {
@@ -147,47 +187,172 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
     }
   };
 
-  // Submit New Transaction
-  const handleCreateTransaction = async (e: React.FormEvent) => {
+  /** Translated message for a ledger failure: LedgerError codes, else the generic fallback. */
+  const ledgerErrorMessage = (err: unknown): string => {
+    if (isLedgerError(err)) {
+      const key = `accounts.ledger_err.${err.code}`;
+      const text = t(key);
+      if (text !== key) return text;
+    }
+    return t('accounts.ledger_err.GENERIC');
+  };
+
+  const closeTxModal = () => {
+    setIsAddTxOpen(false);
+    setEditingTx(null);
+    setConfirmDelete(false);
+    setTxError(null);
+  };
+
+  const openNewTransaction = () => {
+    setEditingTx(null);
+    setTxType('expense');
+    setTxPayee('');
+    setTxAmountStr('');
+    setTxDate(today);
+    setTxCategoryId('');
+    setTxNotes('');
+    setTxToAccountId('');
+    setAutoRuleApplied(null);
+    setConfirmDelete(false);
+    setTxError(null);
+    setTxAccountId(selectedAccountId !== 'all' ? selectedAccountId : accounts[0]?.id || '');
+    setIsAddTxOpen(true);
+  };
+
+  // Plain income/expense rows open the edit form; transfers open a details dialog.
+  const openTransaction = (tx: Transaction) => {
+    setConfirmDelete(false);
+    setTxError(null);
+    if (!canEditTransaction(tx)) {
+      setTransferDetail(tx);
+      return;
+    }
+    setEditingTx(tx);
+    setTxType(tx.type);
+    setTxPayee(tx.payee);
+    setTxAmountStr(centsToInputText(tx.amountCents, language));
+    setTxDate(tx.date);
+    setTxAccountId(tx.accountId);
+    setTxCategoryId(tx.categoryId ?? '');
+    setTxNotes(tx.notes);
+    setAutoRuleApplied(null);
+    setIsAddTxOpen(true);
+  };
+
+  // Submit the transaction form: create, edit or transfer
+  const handleSubmitTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amountCents = parseCurrencyToCents(txAmountStr, { locale: language, currency });
-    if (amountCents <= 0) return;
+    setTxError(null);
+
+    let amountCents = 0;
+    try {
+      amountCents = parseCurrencyToCents(txAmountStr, { locale: language, currency });
+    } catch {
+      amountCents = 0;
+    }
+    if (amountCents <= 0) {
+      setTxError(t('accounts.err_invalid_value'));
+      return;
+    }
 
     const accId = txAccountId || accounts[0]?.id;
     if (!accId) return;
 
-    const newTx: Transaction = {
-      id: crypto.randomUUID(),
-      accountId: accId,
-      date: txDate,
-      amountCents,
-      type: txType,
-      categoryId: txCategoryId || null,
-      payee: txPayee.trim(),
-      notes: txNotes.trim(),
-      status: 'cleared',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    await db.transaction('rw', [db.transactions, db.accounts], async () => {
-      await db.transactions.add(newTx);
-      const acc = await db.accounts.get(accId);
-      if (acc) {
-        const delta = txType === 'income' ? amountCents : -amountCents;
-        await db.accounts.update(accId, {
-          currentBalanceCents: acc.currentBalanceCents + delta,
+    try {
+      if (editingTx) {
+        await updateTransaction(db, editingTx.id, {
+          accountId: accId,
+          date: txDate,
+          amountCents,
+          type: txType === 'income' ? 'income' : 'expense',
+          categoryId: txCategoryId || null,
+          payee: txPayee,
+          notes: txNotes,
+        });
+      } else if (txType === 'transfer') {
+        const toId = txToAccountId || accounts.find((a) => a.id !== accId)?.id || '';
+        await createTransfer(db, {
+          fromAccountId: accId,
+          toAccountId: toId || accId,
+          amountCents,
+          date: txDate,
+          description: txPayee,
+          notes: txNotes,
+        });
+      } else {
+        const newTx: Transaction = {
+          id: crypto.randomUUID(),
+          accountId: accId,
+          date: txDate,
+          amountCents,
+          type: txType,
+          categoryId: txCategoryId || null,
+          payee: txPayee.trim(),
+          notes: txNotes.trim(),
+          status: 'cleared',
+          createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
+        };
+
+        await db.transaction('rw', [db.transactions, db.accounts], async () => {
+          await db.transactions.add(newTx);
+          const acc = await db.accounts.get(accId);
+          if (acc) {
+            const delta = txType === 'income' ? amountCents : -amountCents;
+            await db.accounts.update(accId, {
+              currentBalanceCents: acc.currentBalanceCents + delta,
+              updatedAt: new Date().toISOString(),
+            });
+          }
         });
       }
-    });
+    } catch (err) {
+      setTxError(ledgerErrorMessage(err));
+      return;
+    }
 
     // Reset form
     setTxPayee('');
     setTxAmountStr('');
     setTxNotes('');
     setAutoRuleApplied(null);
-    setIsAddTxOpen(false);
+    closeTxModal();
+  };
+
+  // Delete asks twice: the first press arms the button, the second one removes the row.
+  const handleDeleteTransaction = async (tx: Transaction) => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+    try {
+      await deleteTransaction(db, tx.id);
+    } catch (err) {
+      setTxError(ledgerErrorMessage(err));
+      return;
+    }
+    setTransferDetail(null);
+    closeTxModal();
+  };
+
+  // Statement file picked from the device: decode it and show its text in the import box.
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    // Reset so picking the same file again still fires a change event.
+    input.value = '';
+    if (!file) return;
+    try {
+      setImportError(null);
+      setImportDrafts([]);
+      setImportStats(null);
+      setImportContent(decodeStatementBytes(await readFileAsBytes(file)));
+      setImportFileName(file.name);
+    } catch {
+      setImportFileName(null);
+      setImportError(t('accounts.err_import_file_read'));
+    }
   };
 
   // Submit New Account
@@ -394,6 +559,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
     setImportDrafts([]);
     setImportStats(null);
     setImportContent('');
+    setImportFileName(null);
     setIsImportOpen(false);
   };
 
@@ -433,10 +599,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
           <Button
             variant="primary"
             size="sm"
-            onClick={() => {
-              setTxAccountId(selectedAccountId !== 'all' ? selectedAccountId : accounts[0]?.id || '');
-              setIsAddTxOpen(true);
-            }}
+            onClick={openNewTransaction}
             leadingIcon={<Plus className="w-4 h-4" />}
           >
             {t('accounts.new_transaction')}
@@ -531,6 +694,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
               <tbody className="divide-y divide-border-subtle/50">
                 {filteredTransactions.map((tx) => {
                   const isIncome = tx.type === 'income';
+                  const effect = balanceEffectCents(tx);
+                  const isMoneyIn = isIncome || (effect !== null && effect > 0);
+                  const rowLabel = tx.payee || tx.notes || t('common.no_description');
                   const catName = tx.categoryId
                     ? categoryMap.get(tx.categoryId) || t('common.category_general')
                     : tx.type === 'transfer'
@@ -545,7 +711,19 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                         {formatDateForLocale(tx.date, language)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-text-primary max-w-xs truncate">
-                        {tx.payee || tx.notes || t('common.no_description')}
+                        {canDeleteTransaction(tx) ? (
+                          <button
+                            type="button"
+                            onClick={() => openTransaction(tx)}
+                            aria-label={t('accounts.open_tx_aria', { name: rowLabel })}
+                            data-testid={`ledger-open-${tx.id}`}
+                            className="block max-w-full truncate text-left font-medium text-text-primary underline decoration-dotted decoration-border-strong underline-offset-4 hover:text-brand focus-visible:text-brand outline-none"
+                          >
+                            {rowLabel}
+                          </button>
+                        ) : (
+                          rowLabel
+                        )}
                         {tx.notes && tx.payee && (
                           <span className="block text-[10px] text-text-secondary font-normal truncate">
                             {tx.notes}
@@ -565,7 +743,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                           isIncome ? 'text-success' : 'text-text-primary'
                         }`}
                       >
-                        {isIncome ? '+' : '-'}
+                        {isMoneyIn ? '+' : '-'}
                         {formatCurrency(tx.amountCents, txAccount?.currency || currency, language)}
                       </td>
                     </tr>
@@ -580,13 +758,15 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
       {/* Modal 1: Add Transaction */}
       <Modal
         isOpen={isAddTxOpen}
-        onClose={() => setIsAddTxOpen(false)}
-        title={t('accounts.new_transaction')}
-        subtitle={t('accounts.tx_modal_subtitle')}
+        onClose={closeTxModal}
+        title={editingTx ? t('accounts.edit_transaction') : t('accounts.new_transaction')}
+        subtitle={editingTx ? t('accounts.tx_edit_subtitle') : t('accounts.tx_modal_subtitle')}
         maxWidth="md"
       >
-        <form onSubmit={handleCreateTransaction} className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 p-1 bg-surface-muted/50 rounded-xl">
+        <form onSubmit={handleSubmitTransaction} className="space-y-4">
+          <div
+            className={`grid ${editingTx ? 'grid-cols-2' : 'grid-cols-3'} gap-2 p-1 bg-surface-muted/50 rounded-xl`}
+          >
             <button
               type="button"
               onClick={() => setTxType('expense')}
@@ -609,18 +789,44 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
             >
               {t('common.tx_type.income')}
             </button>
+            {!editingTx && (
+              <button
+                type="button"
+                onClick={() => setTxType('transfer')}
+                data-testid="tx-type-transfer"
+                className={`py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                  txType === 'transfer'
+                    ? 'bg-surface-card text-brand shadow-xs'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {t('common.tx_type.transfer')}
+              </button>
+            )}
           </div>
 
-          <Input
-            label={t('common.payee_description')}
-            placeholder={t('accounts.payee_placeholder')}
-            value={txPayee}
-            onChange={(e) => handlePayeeChange(e.target.value)}
-            required
-            helperText={
-              autoRuleApplied ? t('accounts.auto_categorized', { rule: autoRuleApplied }) : undefined
-            }
-          />
+          {txType === 'transfer' ? (
+            <>
+              <p className="text-[11px] text-text-secondary leading-relaxed">{t('accounts.transfer_hint')}</p>
+              <Input
+                label={t('accounts.transfer_description_label')}
+                placeholder={t('accounts.transfer_description_placeholder')}
+                value={txPayee}
+                onChange={(e) => setTxPayee(e.target.value)}
+              />
+            </>
+          ) : (
+            <Input
+              label={t('common.payee_description')}
+              placeholder={t('accounts.payee_placeholder')}
+              value={txPayee}
+              onChange={(e) => handlePayeeChange(e.target.value)}
+              required
+              helperText={
+                autoRuleApplied ? t('accounts.auto_categorized', { rule: autoRuleApplied }) : undefined
+              }
+            />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
@@ -641,8 +847,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('accounts.bank_account_label')}</label>
+              <label className="text-xs font-medium text-text-primary">
+                {txType === 'transfer' ? t('accounts.transfer_from_label') : t('accounts.bank_account_label')}
+              </label>
               <select
+                data-testid="tx-account-select"
                 value={txAccountId}
                 onChange={(e) => setTxAccountId(e.target.value)}
                 className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
@@ -655,21 +864,39 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
               </select>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('common.category')}</label>
-              <select
-                value={txCategoryId}
-                onChange={(e) => setTxCategoryId(e.target.value)}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                <option value="">{t('common.no_category')}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {txType === 'transfer' ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-text-primary">{t('accounts.transfer_to_label')}</label>
+                <select
+                  data-testid="tx-to-account-select"
+                  value={txToAccountId || accounts.find((a) => a.id !== (txAccountId || accounts[0]?.id))?.id || ''}
+                  onChange={(e) => setTxToAccountId(e.target.value)}
+                  className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({formatCurrency(a.currentBalanceCents, a.currency || currency, language)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-text-primary">{t('common.category')}</label>
+                <select
+                  value={txCategoryId}
+                  onChange={(e) => setTxCategoryId(e.target.value)}
+                  className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
+                >
+                  <option value="">{t('common.no_category')}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <Input
@@ -679,15 +906,120 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
             onChange={(e) => setTxNotes(e.target.value)}
           />
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsAddTxOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('common.save_transaction')}
-            </Button>
+          {txError && (
+            <p role="alert" data-testid="tx-error" className="text-xs text-danger font-medium">
+              {txError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-2.5 pt-2">
+            <div>
+              {editingTx && (
+                <Button
+                  variant={confirmDelete ? 'danger' : 'ghost'}
+                  size="sm"
+                  data-testid="tx-delete"
+                  onClick={() => handleDeleteTransaction(editingTx)}
+                  leadingIcon={<Trash2 className="w-3.5 h-3.5" />}
+                >
+                  {confirmDelete ? t('accounts.delete_confirm') : t('accounts.delete_transaction')}
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Button variant="ghost" onClick={closeTxModal}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" variant="primary">
+                {editingTx ? t('common.save') : t('common.save_transaction')}
+              </Button>
+            </div>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal 1b: Transfer details (both legs are removed together) */}
+      <Modal
+        isOpen={transferDetail !== null}
+        onClose={() => {
+          setTransferDetail(null);
+          setConfirmDelete(false);
+          setTxError(null);
+        }}
+        title={t('common.tx_type.transfer')}
+        subtitle={t('accounts.transfer_detail_subtitle')}
+        maxWidth="sm"
+      >
+        {transferDetail && (
+          <div className="space-y-4">
+            <dl className="text-xs space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-secondary">{t('accounts.transfer_from_label')}</dt>
+                <dd className="font-medium text-text-primary truncate">
+                  {accountMap.get(
+                    transferDetail.transferDirection === 'out'
+                      ? transferDetail.accountId
+                      : transferDetail.transferAccountId || ''
+                  )?.name || t('common.account')}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-secondary">{t('accounts.transfer_to_label')}</dt>
+                <dd className="font-medium text-text-primary truncate">
+                  {accountMap.get(
+                    transferDetail.transferDirection === 'out'
+                      ? transferDetail.transferAccountId || ''
+                      : transferDetail.accountId
+                  )?.name || t('common.account')}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-secondary">{t('common.date')}</dt>
+                <dd className="font-mono tabular-nums text-text-primary">
+                  {formatDateForLocale(transferDetail.date, language)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-text-secondary">{t('common.value')}</dt>
+                <dd className="font-mono tabular-nums font-semibold text-text-primary">
+                  {formatCurrency(
+                    transferDetail.amountCents,
+                    accountMap.get(transferDetail.accountId)?.currency || currency,
+                    language
+                  )}
+                </dd>
+              </div>
+            </dl>
+
+            {txError && (
+              <p role="alert" className="text-xs text-danger font-medium">
+                {txError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between gap-2.5 pt-2">
+              <Button
+                variant={confirmDelete ? 'danger' : 'ghost'}
+                size="sm"
+                data-testid="transfer-delete"
+                onClick={() => handleDeleteTransaction(transferDetail)}
+                leadingIcon={<Trash2 className="w-3.5 h-3.5" />}
+              >
+                {confirmDelete ? t('accounts.delete_confirm') : t('accounts.delete_transfer')}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setTransferDetail(null);
+                  setConfirmDelete(false);
+                  setTxError(null);
+                }}
+              >
+                {t('common.close')}
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Modal 2: Add Account */}
@@ -806,6 +1138,30 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".csv,.ofx,.qfx,.txt,text/csv,text/plain,application/x-ofx"
+              className="hidden"
+              data-testid="import-file-input"
+              onChange={handleImportFileChange}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => importFileRef.current?.click()}
+              leadingIcon={<Upload className="w-3.5 h-3.5" />}
+            >
+              {t('accounts.import_pick_file')}
+            </Button>
+            {importFileName && (
+              <span className="text-[11px] text-text-secondary truncate" data-testid="import-file-name">
+                {t('accounts.import_file_loaded', { name: importFileName })}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
