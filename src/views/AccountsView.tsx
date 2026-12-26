@@ -43,6 +43,7 @@ import {
   FileText,
   Building2,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 
 export interface AccountsViewProps {
@@ -717,9 +718,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                             onClick={() => openTransaction(tx)}
                             aria-label={t('accounts.open_tx_aria', { name: rowLabel })}
                             data-testid={`ledger-open-${tx.id}`}
-                            className="block max-w-full truncate text-left font-medium text-text-primary underline decoration-dotted decoration-border-strong underline-offset-4 hover:text-brand focus-visible:text-brand outline-none"
+                            className="flex max-w-full items-center gap-1.5 text-left font-medium text-text-primary hover:text-brand focus-visible:text-brand outline-none"
                           >
-                            {rowLabel}
+                            <span className="truncate">{rowLabel}</span>
+                            <Pencil className="w-3 h-3 shrink-0 text-text-secondary" aria-hidden="true" />
                           </button>
                         ) : (
                           rowLabel
