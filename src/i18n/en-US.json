@@ -135,7 +135,10 @@
     "insights_empty": "No atypical spending anomalies detected. All balanced!",
     "transactions_empty": "No transactions recorded yet.",
     "col_payee": "Description / Payee",
-    "bill_payment_note": "Recurring payment: {name}"
+    "bill_payment_note": "Recurring payment: {name}",
+    "backup_reminder_never": "Your data lives only on this device and no backup has been exported yet.",
+    "backup_reminder_days": "Your data lives only on this device and the last backup is {days} days old.",
+    "backup_reminder_btn": "Back up now"
   },
   "accounts": {
     "title": "Accounts & Ledger",
@@ -336,7 +339,10 @@
     "err_pay": "Error recording payment",
     "err_snooze": "Error snoozing reminder",
     "err_invalid_start": "Invalid start date.",
-    "err_save": "Error saving subscription"
+    "err_save": "Error saving subscription",
+    "delete_aria": "Remove {name} from the radar",
+    "delete_confirm": "Tap again to remove",
+    "err_delete": "Could not remove this bill."
   },
   "piggy_banks": {
     "title": "Piggy Banks & Savings Goals",
@@ -539,7 +545,9 @@
     "lock_err_unavailable": "This browser blocks the lock on this address. Open Keroo on localhost or over HTTPS.",
     "lock_enabled_msg": "The lock is on. Keroo will ask for the password the next time it opens.",
     "lock_changed_msg": "Password changed.",
-    "lock_disabled_msg": "The lock is off."
+    "lock_disabled_msg": "The lock is off.",
+    "backup_last_export": "Last backup exported on {date} ({days} days ago).",
+    "backup_never": "No backup exported from this device yet."
   },
   "header": {
     "command_palette_title": "Search / Quick actions (Cmd+K or Ctrl+K)",

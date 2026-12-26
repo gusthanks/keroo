@@ -30,6 +30,7 @@ import {
   Sparkles,
   Repeat,
   Calendar,
+  Trash2,
 } from 'lucide-react';
 
 export interface SubscriptionsViewProps {
@@ -54,6 +55,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDeleteBillId, setConfirmDeleteBillId] = useState<string | null>(null);
 
   // In-flight Pay/Snooze guard + inline action error
   const [busyBillId, setBusyBillId] = useState<string | null>(null);
@@ -104,7 +106,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
         type: 'expense',
         categoryId: bill.categoryId,
         payee: bill.name,
-        notes: `Pagamento Recorrente: ${bill.name}`,
+        // Persisted ledger note, written once in the active language (same wording as the Dashboard).
+        notes: t('dashboard.bill_payment_note', { name: bill.name }),
         status: 'cleared',
         subscriptionId: bill.id,
         createdAt: new Date().toISOString(),
@@ -143,6 +146,26 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
       setActionError(err?.message || t('subscriptions.err_pay'));
     } finally {
       setBusyBillId(null);
+    }
+  };
+
+  // Remove a bill from the radar. Asks twice: the first press arms the button. Payments
+  // already recorded stay in the ledger.
+  const handleDeleteBill = async (billId: string) => {
+    if (busyBillId) return;
+    if (confirmDeleteBillId !== billId) {
+      setConfirmDeleteBillId(billId);
+      return;
+    }
+    setActionError(null);
+    setBusyBillId(billId);
+    try {
+      await db.recurring_bills.delete(billId);
+    } catch (err: any) {
+      setActionError(err?.message || t('subscriptions.err_delete'));
+    } finally {
+      setBusyBillId(null);
+      setConfirmDeleteBillId(null);
     }
   };
 
@@ -374,6 +397,22 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                         </Button>
                       </div>
                     )}
+                    <Button
+                      size="sm"
+                      variant={confirmDeleteBillId === bill.id ? 'danger' : 'ghost'}
+                      onClick={() => handleDeleteBill(bill.id)}
+                      onBlur={() => setConfirmDeleteBillId((id) => (id === bill.id ? null : id))}
+                      disabled={busyBillId !== null}
+                      data-testid={`bill-delete-${bill.id}`}
+                      aria-label={t('subscriptions.delete_aria', { name: bill.name })}
+                      title={t('subscriptions.delete_aria', { name: bill.name })}
+                    >
+                      {confirmDeleteBillId === bill.id ? (
+                        t('subscriptions.delete_confirm')
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                    </Button>
                   </div>
                 </div>
               );

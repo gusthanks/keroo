@@ -262,3 +262,61 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Backup reminder
+// ---------------------------------------------------------------------------
+
+/** localStorage key holding the instant (UTC ISO 8601) of this browser's last export. */
+export const LAST_BACKUP_STORAGE_KEY = 'keroo_last_backup_at';
+
+/** Keroo reminds the user to export again after this many days. */
+export const BACKUP_REMINDER_DAYS = 7;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+type BackupReminderStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+function reminderStorage(): BackupReminderStorage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** When this browser last exported a backup, or null when it never did. */
+export function readLastBackupAt(storage: BackupReminderStorage | null = reminderStorage()): string | null {
+  const raw = storage?.getItem(LAST_BACKUP_STORAGE_KEY) ?? null;
+  return raw && Number.isFinite(Date.parse(raw)) ? raw : null;
+}
+
+/** Records a successful export. The date lives beside the data, in this browser only. */
+export function markBackupExported(
+  date: Date = new Date(),
+  storage: BackupReminderStorage | null = reminderStorage()
+): void {
+  try {
+    storage?.setItem(LAST_BACKUP_STORAGE_KEY, date.toISOString());
+  } catch {
+    // Storage full or blocked: the reminder simply stays on.
+  }
+}
+
+export interface BackupReminderState {
+  /** True when the user should be nudged to export a backup. */
+  due: boolean;
+  /** Whole days since the last export, or null when there was never one. */
+  daysSince: number | null;
+}
+
+/** Whether the reminder is due: never exported, or last exported BACKUP_REMINDER_DAYS ago or more. */
+export function evaluateBackupReminder(
+  lastBackupAt: string | null,
+  now: Date = new Date()
+): BackupReminderState {
+  if (!lastBackupAt) return { due: true, daysSince: null };
+  const elapsed = now.getTime() - Date.parse(lastBackupAt);
+  const daysSince = Math.max(0, Math.floor(elapsed / MS_PER_DAY));
+  return { due: daysSince >= BACKUP_REMINDER_DAYS, daysSince };
+}

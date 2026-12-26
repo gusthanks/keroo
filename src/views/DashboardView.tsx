@@ -48,8 +48,10 @@ import {
   ArrowRight,
   Clock,
   ShieldCheck,
+  DatabaseBackup,
 } from 'lucide-react';
 import type { ViewId } from '../components/layout/Sidebar';
+import { evaluateBackupReminder, readLastBackupAt } from '../core/backup';
 
 export interface DashboardViewProps {
   onNavigate?: (view: ViewId) => void;
@@ -286,8 +288,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const petName = mascotState?.nickname || 'Keroo';
 
+  // The browser holds the only copy of the data: nudge for an export once there is
+  // something to lose and no backup in the last week. Read once per visit to the page.
+  const backupReminder = useMemo(() => evaluateBackupReminder(readLastBackupAt()), []);
+  const showBackupReminder = backupReminder.due && transactions.length > 0;
+
   return (
     <div className="space-y-6">
+      {showBackupReminder && (
+        <div
+          role="status"
+          data-testid="backup-reminder"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-warning bg-warning-subtle px-4 py-3"
+        >
+          <p className="flex items-start gap-2 text-xs text-text-primary leading-relaxed">
+            <DatabaseBackup className="w-4 h-4 mt-0.5 shrink-0 text-warning" />
+            <span>
+              {backupReminder.daysSince === null
+                ? t('dashboard.backup_reminder_never')
+                : t('dashboard.backup_reminder_days', { days: backupReminder.daysSince })}
+            </span>
+          </p>
+          <Button size="sm" variant="outline" onClick={() => onNavigate?.('settings')}>
+            {t('dashboard.backup_reminder_btn')}
+          </Button>
+        </div>
+      )}
+
       {/* 1. Keroo Fortune Frog Perch Card */}
       <Card className="overflow-hidden relative bg-gradient-to-r from-surface-card via-surface-card to-brand-subtle/20 border-brand-border/40">
         <div className="flex flex-col md:flex-row items-center gap-6">

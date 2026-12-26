@@ -19,11 +19,17 @@ const PRECACHE_URLS = [
   "icons/maskable-512.png?v=9c1f43cefea0"
 ];
 
-// Install: precache essential shell files
+// The production build fills this in with the hashed JS and CSS files of that build
+// (see `kerooServiceWorkerPrecache` in vite.config.ts) and adds a build suffix to
+// CACHE_NAME. It stays empty in the source file and on the dev server.
+const BUILD_ASSETS = [];
+
+// Install: precache the shell and the built app, so Keroo opens offline right after the
+// first visit (before this, the JS and CSS were only cached on a later visit).
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
+      return cache.addAll([...PRECACHE_URLS, ...BUILD_ASSETS]);
     }).then(() => self.skipWaiting())
   );
 });

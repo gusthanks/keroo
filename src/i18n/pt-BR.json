@@ -135,7 +135,10 @@
     "insights_empty": "Sem alertas ou variações atípicas no momento. Tudo equilibrado!",
     "transactions_empty": "Nenhuma transação registrada ainda.",
     "col_payee": "Descrição / Beneficiário",
-    "bill_payment_note": "Pagamento recorrente: {name}"
+    "bill_payment_note": "Pagamento recorrente: {name}",
+    "backup_reminder_never": "Seus dados ficam só neste aparelho e nenhum backup foi exportado ainda.",
+    "backup_reminder_days": "Seus dados ficam só neste aparelho e o último backup tem {days} dias.",
+    "backup_reminder_btn": "Fazer backup"
   },
   "accounts": {
     "title": "Contas & Extratos",
@@ -336,7 +339,10 @@
     "err_pay": "Erro ao registrar pagamento",
     "err_snooze": "Erro ao adiar lembrete",
     "err_invalid_start": "Data de início inválida.",
-    "err_save": "Erro ao salvar assinatura"
+    "err_save": "Erro ao salvar assinatura",
+    "delete_aria": "Remover {name} do radar",
+    "delete_confirm": "Toque de novo para remover",
+    "err_delete": "Não foi possível remover esta conta."
   },
   "piggy_banks": {
     "title": "Cofrinhos & Metas de Economia",
@@ -539,7 +545,9 @@
     "lock_err_unavailable": "Este navegador bloqueia a senha neste endereço. Abra o Keroo em localhost ou por HTTPS.",
     "lock_enabled_msg": "A senha está ligada. O Keroo vai pedir a senha na próxima vez que abrir.",
     "lock_changed_msg": "Senha trocada.",
-    "lock_disabled_msg": "A senha está desligada."
+    "lock_disabled_msg": "A senha está desligada.",
+    "backup_last_export": "Último backup exportado em {date} (há {days} dias).",
+    "backup_never": "Nenhum backup exportado deste aparelho ainda."
   },
   "header": {
     "command_palette_title": "Buscar / Ações rápidas (Cmd+K ou Ctrl+K)",

@@ -1,10 +1,18 @@
-import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import { db } from '../db';
 import { seedDemoData } from '../db/seed';
 import { AccountsView } from '../views/AccountsView';
+import { DashboardView } from '../views/DashboardView';
+import { SubscriptionsView } from '../views/SubscriptionsView';
+import {
+  BACKUP_REMINDER_DAYS,
+  LAST_BACKUP_STORAGE_KEY,
+  evaluateBackupReminder,
+  markBackupExported,
+  readLastBackupAt,
+} from '../core/backup';
 import type { Account, Transaction } from '../types';
 
 const NOW = '2026-12-26T12:00:00.000Z';
@@ -159,5 +167,80 @@ describe('Accounts ledger: edit, delete, transfer and file import', () => {
 
     fireEvent.click(screen.getByText(/Processar Prévia/i));
     expect(await screen.findByText(/Confirmar e Salvar 1 Transações/i)).toBeInTheDocument();
+  });
+});
+
+describe('Bills radar: removing a bill', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await seedDemoData(db, 'pt-BR', 'BRL', 'Keroo');
+  });
+
+  it('removes a bill after a second tap and keeps the ledger untouched', async () => {
+    const bill = (await db.recurring_bills.toArray())[0];
+    const txCount = await db.transactions.count();
+    render(
+      <I18nProvider initialLanguage="pt-BR">
+        <SubscriptionsView currency="BRL" />
+      </I18nProvider>
+    );
+
+    fireEvent.click(await screen.findByTestId(`bill-delete-${bill.id}`));
+    expect(await screen.findByText(/Toque de novo para remover/i)).toBeInTheDocument();
+    expect(await db.recurring_bills.get(bill.id)).toBeDefined();
+
+    fireEvent.click(screen.getByTestId(`bill-delete-${bill.id}`));
+    await waitFor(async () => expect(await db.recurring_bills.get(bill.id)).toBeUndefined());
+    expect(await db.transactions.count()).toBe(txCount);
+  });
+});
+
+describe('Backup reminder', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await seedDemoData(db, 'pt-BR', 'BRL', 'Keroo');
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('is due when no backup was ever exported and after a week', () => {
+    const now = new Date('2026-12-26T12:00:00.000Z');
+    expect(evaluateBackupReminder(null, now)).toEqual({ due: true, daysSince: null });
+    expect(evaluateBackupReminder('2026-12-25T12:00:00.000Z', now)).toEqual({ due: false, daysSince: 1 });
+    expect(evaluateBackupReminder('2026-12-19T12:00:00.000Z', now)).toEqual({
+      due: true,
+      daysSince: BACKUP_REMINDER_DAYS,
+    });
+    // A clock set back never yields a negative age.
+    expect(evaluateBackupReminder('2026-12-28T12:00:00.000Z', now).daysSince).toBe(0);
+  });
+
+  it('stores the export date in this browser and ignores garbage', () => {
+    expect(readLastBackupAt()).toBeNull();
+    markBackupExported(new Date('2026-12-26T12:00:00.000Z'));
+    expect(readLastBackupAt()).toBe('2026-12-26T12:00:00.000Z');
+    localStorage.setItem(LAST_BACKUP_STORAGE_KEY, 'not a date');
+    expect(readLastBackupAt()).toBeNull();
+  });
+
+  it('shows on the dashboard until a backup is exported', async () => {
+    const first = render(
+      <I18nProvider initialLanguage="pt-BR">
+        <DashboardView currency="BRL" />
+      </I18nProvider>
+    );
+    expect(await screen.findByTestId('backup-reminder')).toHaveTextContent(/nenhum backup foi exportado/i);
+    first.unmount();
+
+    markBackupExported();
+    render(
+      <I18nProvider initialLanguage="pt-BR">
+        <DashboardView currency="BRL" />
+      </I18nProvider>
+    );
+    await screen.findByTestId('keroo-mascot-container');
+    expect(screen.queryByTestId('backup-reminder')).toBeNull();
   });
 });

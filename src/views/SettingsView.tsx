@@ -14,6 +14,9 @@ import {
   serializeBackup,
   suggestBackupFilename,
   type KerooBackup,
+  evaluateBackupReminder,
+  markBackupExported,
+  readLastBackupAt,
 } from '../core/backup';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
@@ -107,6 +110,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingBackup, setPendingBackup] = useState<KerooBackup | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => readLastBackupAt());
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [storageEstimate, setStorageEstimate] = useState<{ usage: number; quota: number } | null>(
@@ -270,6 +274,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       link.remove();
       // Revoke on the next tick: some browsers (iOS Safari) still read the URL after click().
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const exportedAt = new Date();
+      markBackupExported(exportedAt);
+      setLastBackupAt(exportedAt.toISOString());
       setFeedbackMsg(t('settings.backup_exported'));
       setTimeout(() => setFeedbackMsg(null), 3000);
     } catch (err) {
@@ -665,6 +672,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {backupError && <ErrorNote message={backupError} testId="backup-error" />}
+
+          <p
+            className={`text-[11px] ${
+              evaluateBackupReminder(lastBackupAt).due ? 'text-warning font-medium' : 'text-text-secondary'
+            }`}
+            data-testid="backup-last-export"
+          >
+            {lastBackupAt
+              ? t('settings.backup_last_export', {
+                  date: new Date(lastBackupAt).toLocaleDateString(language),
+                  days: evaluateBackupReminder(lastBackupAt).daysSince ?? 0,
+                })
+              : t('settings.backup_never')}
+          </p>
 
           {storageEstimate && (
             <p
