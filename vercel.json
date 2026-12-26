@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "keroo-nine.vercel.app" }],
+      "destination": "https://keroo-money.vercel.app/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "keroo-gusthx-s-projects.vercel.app" }],
+      "destination": "https://keroo-money.vercel.app/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "keroo-git-main-gusthx-s-projects.vercel.app" }],
+      "destination": "https://keroo-money.vercel.app/:path*",
+      "permanent": false
+    }
+  ]
+}

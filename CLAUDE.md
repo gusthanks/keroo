@@ -83,6 +83,7 @@ keroo/
 ├── vite.config.ts                # Vite + React plugin, service-worker precache plugin (writes built JS/CSS names into dist/sw.js), base path (relative by default, `KEROO_BASE` override), `@` -> src alias, browser build target, Vitest config
 ├── tsconfig.json                 # Strict TypeScript config for src/ (bundler resolution, `@/*` paths)
 ├── tsconfig.node.json            # TypeScript config for vite.config.ts
+├── vercel.json                   # Vercel hosting: the other vercel.app aliases redirect to keroo-money.vercel.app (browser data is tied to one address)
 ├── tailwind.config.js            # Tailwind theme: semantic color tokens mapped to the CSS variables in src/index.css
 ├── postcss.config.js             # PostCSS pipeline (tailwindcss + autoprefixer)
 ├── .editorconfig                 # UTF-8, LF, 2-space indentation
