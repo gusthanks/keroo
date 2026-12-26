@@ -59,7 +59,7 @@ O Keroo, o sapo, fica de olho nas suas contas e nos seus gastos e reage a eles. 
 - Tudo com uma pessoa vira um saldo único ("você deve" ou "a receber"), que você quita com um clique.
 
 **Importação e regras**
-- Importe extratos CSV ou OFX colando o texto do arquivo. A leitura acontece no navegador e detecta sozinha o separador, o formato de data e o formato dos números (`1.234,56` ou `1,234.56`).
+- Importe extratos CSV ou OFX escolhendo o arquivo ou colando o texto dele. A leitura acontece no navegador e detecta sozinha o separador, o formato de data e o formato dos números (`1.234,56` ou `1,234.56`).
 - Antes de salvar você vê uma prévia. Lançamentos que já existem na conta são reconhecidos por hash e ignorados, linhas inválidas são contadas, e o resto entra numa única transação que também atualiza o saldo da conta.
 - Um motor de regras de categorização automática sugere a categoria enquanto você digita o favorecido de um lançamento manual.
 
@@ -170,7 +170,7 @@ Exporte um backup com frequência e guarde em um lugar de confiança.
 - **Só centavos inteiros.** Todo valor é guardado e calculado como um número inteiro de centavos. Hooks do Dexie rejeitam valores não inteiros em qualquer campo monetário, e as divisões usam arredondamento explícito ou distribuição do resto.
 - **Mascote determinístico.** `evaluateKerooMood` é uma função pura e síncrona, sem IA, sem rede e sem aleatoriedade. Os testes garantem menos de 2 ms por avaliação.
 - **Paridade total de tradução.** `src/i18n/en-US.json` é a fonte de autoria e `src/i18n/pt-BR.json` precisa ter exatamente as mesmas chaves. Os testes falham se faltar uma chave ou se houver texto de interface fixo no código.
-- **Testes.** 24 arquivos com 551 testes (Vitest, jsdom, fake-indexeddb). A CI roda a checagem de tipos, os testes e o build no Node 22 e 24.
+- **Testes.** 26 arquivos com 579 testes (Vitest, jsdom, fake-indexeddb). A CI roda a checagem de tipos, os testes e o build no Node 22 e 24.
 
 Para ir mais fundo (documentos em inglês):
 
@@ -203,7 +203,7 @@ O Keroo está na **v0.2.0**, com as seis etapas do roadmap concluídas. Vale sab
 - **Sem sincronização na nuvem, de propósito.** Cada navegador tem seus próprios dados. Para trocar de aparelho, exporte um backup e restaure no novo.
 - **Envelopes e regras ainda não têm telas de edição.** Os dois motores estão implementados e testados, e o Painel lê os dados dos envelopes (criados pelos dados de demonstração e pelas contas pagas pelo Keroo), mas ainda não há tela para distribuir dinheiro nos envelopes nem para criar ou editar regras de categorização. As regras só funcionam se já existirem, por exemplo vindas de um backup restaurado.
 - **A divisão na tela é meio a meio.** O motor também faz divisão igual entre várias pessoas, por porcentagem e por valor exato, mas a tela de Divisão & Amigos por enquanto só oferece 50/50 entre você e um contato.
-- **A importação de extrato é por texto colado.** Ainda não há seletor de arquivo: abra o CSV ou OFX e cole o conteúdo.
+- **Só lançamentos simples podem ser corrigidos.** Receitas, despesas e transferências podem ser editadas ou excluídas no extrato. Lançamentos criados por um parcelamento, pelo pagamento de uma conta, por uma divisão ou por um cofrinho ainda não, e contas, cartões, cofrinhos e contatos ainda não podem ser renomeados nem removidos.
 
 ## Como contribuir
 

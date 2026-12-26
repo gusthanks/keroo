@@ -183,6 +183,7 @@ export interface Transaction {
   // Linked transfer metadata
   transferAccountId?: string;     // Counterpart account
   transferTransactionId?: string; // Counterpart transaction ID
+  transferDirection?: 'in' | 'out'; // Which way this leg moved money for its own account (not indexed)
 
   // Statement import deduplication
   importHash?: string; // SHA-256 or composite hash

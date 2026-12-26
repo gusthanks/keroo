@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+
+- **Edit and delete transactions.** In Accounts & Ledger, the description of a plain income or expense row opens an edit form. Saving moves the difference on the account balance (and between accounts, when the account changes). Delete asks for a second tap and gives the amount back to the account. Rows that belong to an installment plan, a bill payment, a split or a piggy bank are not editable, because the other half of the record would be left out of step.
+- **Transfers between your own accounts.** A new entry can be a transfer: one "out" row on the source and one "in" row on the destination, linked to each other, counted as neither income nor expense. Transferring from a bank account to a card is how a card statement gets paid. Deleting either row removes both and restores both balances. `Transaction` gains the optional `transferDirection` field (`'in' | 'out'`); it is not indexed, so the database version does not change.
+- **Statement import from a file.** The import dialog has a "Choose file" button for `.csv` and `.ofx` files, next to the paste box. Files in Windows-1252 (common in Brazilian bank exports) keep their accents (`decodeStatementBytes`).
+- **Remove a bill.** Every bill on the radar has a two-tap remove button. Payments already recorded stay in the ledger.
+- **Backup reminder.** Keroo records when this browser last exported a backup (`localStorage`, key `keroo_last_backup_at`). Settings shows the date, and the Dashboard shows a reminder when there are transactions and no export in the last 7 days.
+- `src/db/ledger.ts` holds the atomic ledger corrections (`updateTransaction`, `deleteTransaction`, `createTransfer`).
+
+### Fixed
+
+- **Offline right after the first visit.** The service worker only precached the page shell, so the JS and CSS were cached on a later online visit and Keroo opened blank if the device was offline before that. The build now writes its hashed JS and CSS file names into `dist/sw.js` (`kerooServiceWorkerPrecache` in `vite.config.ts`) and they are precached on install. The cache name carries a build suffix, so each build replaces the previous cache.
+- Paying a bill from the bills screen wrote a ledger note in Portuguese regardless of the language. It now uses the same dictionary text as the Dashboard.
+
+### Security
+
+- `npm audit fix` moves Vite to 8.4.6 (GHSA-p4f5-76q4-ffq7, a network-exposed dev server could run code), `parse5` to 8.1.1 (GHSA-wp8c-jm64-5g84) and `postcss-selector-parser` to 7.2.1 (GHSA-67xj-gfww-g738). `npm audit` reports no known vulnerabilities.
+
 ## [0.2.0] - 2026-11-10
 
 ### Added

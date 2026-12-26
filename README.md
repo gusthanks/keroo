@@ -53,7 +53,7 @@ Keroo, the frog, keeps an eye on your bills and spending and reacts to them. Its
 - Everything with a contact nets into one running balance ("you owe" or "to receive") that you can settle in one click.
 
 **Import & rules**
-- Import a CSV or OFX bank statement by pasting its text. It is parsed in the browser, with delimiters, date formats and Brazilian (`1.234,56`) vs US (`1,234.56`) number formats detected automatically.
+- Import a CSV or OFX bank statement by choosing the file or pasting its text. It is parsed in the browser, with delimiters, date formats and Brazilian (`1.234,56`) vs US (`1,234.56`) number formats detected automatically.
 - You get a preview first. Transactions already in the account are detected by hash and skipped, invalid rows are counted, and the rest is saved in a single transaction that also updates the account balance.
 - An auto-categorization rule engine picks a category as you type the payee of a manual transaction.
 
@@ -172,7 +172,7 @@ Export a backup regularly and keep it somewhere you trust.
 - **Integer cents only.** Every amount is stored and computed as a whole number of cents. Dexie hooks reject non-integer values on every monetary field, and divisions use explicit rounding or remainder allocation.
 - **A deterministic mascot.** `evaluateKerooMood` is a pure, synchronous function with no AI, no network calls and no randomness. Tests keep it under 2 ms per evaluation.
 - **100% translation parity.** `src/i18n/en-US.json` is the authoring source, and `src/i18n/pt-BR.json` must have exactly the same keys. Tests fail on a missing key or a hardcoded UI string.
-- **Tests.** 24 test files with 551 tests (Vitest, jsdom, fake-indexeddb). CI runs the typecheck, the tests and the build on Node 22 and 24.
+- **Tests.** 26 test files with 579 tests (Vitest, jsdom, fake-indexeddb). CI runs the typecheck, the tests and the build on Node 22 and 24.
 
 Further reading:
 
@@ -205,7 +205,7 @@ Keroo is at **v0.2.0**, and all six roadmap stages are complete. Things to know:
 - **No cloud sync, by design.** Each browser keeps its own separate data. To move to another device, export a backup and restore it there.
 - **No editing screens for envelopes or rules yet.** Both engines are implemented and tested, and the dashboard reads envelope data (created by the demo dataset and by bills paid through Keroo), but there is no screen yet to assign money to envelopes or to create and edit auto-categorization rules. Rules only take effect if they already exist, for example from a restored backup.
 - **Split is 50/50 on screen.** The split engine also handles equal, percentage and exact-amount splits, but the Split view only offers 50/50 between you and one contact for now.
-- **Statement import takes pasted text.** There is no file picker yet; open the CSV or OFX file and paste its contents.
+- **Only plain entries can be corrected.** Income, expense and transfer rows can be edited or deleted from the ledger. Rows created by an installment plan, a bill payment, a split or a piggy bank cannot yet, and accounts, cards, piggy banks and contacts cannot be renamed or removed.
 
 ## Contributing
 

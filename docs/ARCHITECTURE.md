@@ -132,7 +132,7 @@ src/
 │   ├── SplitView.tsx                   <-- Bilateral utility netting & shared IOU tabs
 │   └── SettingsView.tsx                <-- Language, currency, theme, clean-slate/demo toggle
 │
-└── tests/                              <-- Vitest suites (24 test files) + setup.ts
+└── tests/                              <-- Vitest suites (26 test files) + setup.ts
 ```
 
 ---

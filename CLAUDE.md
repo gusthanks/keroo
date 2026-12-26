@@ -80,7 +80,7 @@ keroo/
 ├── package.json                  # npm scripts (dev, build, typecheck, test, test:coverage, mascot:assets, app, app:update, desktop:shortcut) & dependencies
 ├── package-lock.json             # npm lockfile
 ├── index.html                    # Vite entry HTML: viewport-fit=cover, iOS web-app meta tags, light/dark theme-color pair
-├── vite.config.ts                # Vite + React plugin, base path (relative by default, `KEROO_BASE` override), `@` -> src alias, browser build target, Vitest config
+├── vite.config.ts                # Vite + React plugin, service-worker precache plugin (writes built JS/CSS names into dist/sw.js), base path (relative by default, `KEROO_BASE` override), `@` -> src alias, browser build target, Vitest config
 ├── tsconfig.json                 # Strict TypeScript config for src/ (bundler resolution, `@/*` paths)
 ├── tsconfig.node.json            # TypeScript config for vite.config.ts
 ├── tailwind.config.js            # Tailwind theme: semantic color tokens mapped to the CSS variables in src/index.css
@@ -112,7 +112,7 @@ keroo/
 │   └── screenshots/              # App screenshots taken with demo data
 ├── public/
 │   ├── manifest.json             # PWA web app manifest (standalone; theme/background color #121417)
-│   ├── sw.js                     # Service worker: network-first pages, stale-while-revalidate assets (offline cache)
+│   ├── sw.js                     # Service worker: precached shell + built JS/CSS, network-first pages, stale-while-revalidate assets
 │   ├── favicon.ico               # Root favicon fallback
 │   ├── mascot/                   # Shipped mascot art: idle.webp loop, idle.png and rest.png static frames
 │   └── icons/                    # PNG/ICO icons rendered from the mascot portrait (favicons, Apple, PWA, maskable, portrait sizes)
@@ -149,6 +149,7 @@ keroo/
     │   ├── index.ts              # KerooDatabase (Dexie) class & the `db` instance; re-exports schema and validation
     │   ├── schema.ts             # KEROO_DB_SCHEMA_V1 table/index declarations; re-exports the entity types from src/types
     │   ├── validation.ts         # Dexie hooks rejecting non-integer cents on every monetary field
+    │   ├── ledger.ts             # Atomic ledger corrections: updateTransaction, deleteTransaction, createTransfer (balances stay in step)
     │   ├── seed.ts               # Clean-slate category seed + bilingual demo dataset (seedCleanSlate, seedDemoData, reset/load)
     │   └── demoData.ts           # Re-exports seedDemoData / loadDemoData from seed.ts
     ├── i18n/                     # Bilingual translation engine
@@ -170,7 +171,7 @@ keroo/
     │   ├── PiggyBanksView.tsx    # Piggy Banks (Cofrinhos) savings goals & deposit dialog
     │   ├── SplitView.tsx         # Shared expense netting & IOU tabs
     │   └── SettingsView.tsx      # Language, currency, theme, demo reset, backup, app lock
-    └── tests/                    # Vitest suites: 24 test files + setup.ts
+    └── tests/                    # Vitest suites: 26 test files + setup.ts
         ├── setup.ts                            # Test setup: jest-dom matchers + fake-indexeddb (not a test file)
         ├── accountForms.test.ts                # accountForms helpers: day/percent parsing, locale labels, bills-radar selection
         ├── appLock.test.tsx                    # Password record, lock screen gate, lock now, idle auto-lock, forgot path, Settings card
@@ -185,6 +186,7 @@ keroo/
         ├── importParser.test.ts                # CSV/OFX parsing, amount/delimiter/date detection, Brazilian bank formats
         ├── installments.test.ts                # Date clamping, 1st-installment remainder, statement mapping, Tabela Price, timelines
         ├── installments.stress.test.ts         # 10,000-input cent conservation, month-end clamping 2024-2027, 24-month projections
+        ├── ledger.test.ts                      # Edit/delete of plain rows, linked transfers, balance conservation, statement byte decoding
         ├── kerooInsights.test.ts               # The five spending heuristics, surge inputs from the ledger, dictionary text
         ├── kerooMascot.test.tsx                # Raster rendering, sizing/ARIA, SpeechBubble actions, RoamingCompanion
         ├── kerooMascotInsights.stress.test.tsx # Raster state/fallback coverage, heuristic boundaries, speech callbacks
@@ -195,6 +197,7 @@ keroo/
         ├── split.test.ts                       # Odd-cent payer absorption, percentage/exact splits, bilateral netting
         ├── subscriptions.test.ts               # Anchor-day preservation, cadence normalization, status machine, 3-day radar, snooze
         ├── subscriptionsSplit.stress.test.ts   # 48-cycle anchor-day drift, status boundaries, 50-transaction netting
+        ├── usability.test.tsx                  # Ledger edit/delete/transfer and file import in the UI, bill removal, backup reminder
         └── views.test.tsx                      # Every page view renders; bills radar, re-import and validation regressions
 ```
 
