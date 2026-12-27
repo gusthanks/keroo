@@ -125,6 +125,18 @@ describe('Common Craft UI Components', () => {
   });
 
   describe('Modal Component', () => {
+    it('ignores the spacing of the screen it opens in, so the backdrop covers the top edge', () => {
+      render(
+        <div className="space-y-6">
+          <p>Tela</p>
+          <Modal isOpen={true} onClose={vi.fn()} title="Janela">
+            <p>Conteúdo</p>
+          </Modal>
+        </div>
+      );
+      expect(screen.getByTestId('modal-backdrop')).toHaveClass('fixed', 'inset-0', '!m-0');
+    });
+
     it('does not render when isOpen is false', () => {
       render(
         <Modal isOpen={false} onClose={vi.fn()} title="Modal Fechado">

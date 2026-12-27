@@ -55,9 +55,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!isOpen) return null;
 
+  // `!m-0`: screens space their children with `space-y-*`, which would also push this
+  // backdrop down and leave an uncovered strip at the top.
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain bg-black/40 backdrop-blur-md transition-opacity duration-200"
+      className="fixed inset-0 !m-0 z-50 flex justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain bg-black/40 backdrop-blur-md transition-opacity duration-200"
       onClick={(e) => {
         if (closeOnOutsideClick && e.target === e.currentTarget) {
           onClose();

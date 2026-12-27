@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - Docs rewritten for the app as it is today; the finished roadmap was removed.
 - Fixed: paying a bill now writes the same records from Home and from the bills screen.
 - Fixed: the settle-up note follows the language in use instead of always being in Portuguese.
+- Fixed: a window opened over a screen (such as "New transaction") no longer leaves an uncovered strip at the top.
 - Fixed: "New transaction" in Accounts saves even before any account exists.
 
 ### Redesign for daily use on the phone
