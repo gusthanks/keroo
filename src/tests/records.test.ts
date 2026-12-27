@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db';
 import { seedCleanSlate } from '../db/seed';
-import { addExpense, removeAccount, removeEntry, updateExpense, type ExpenseInput } from '../db/records';
-import { handleBillPaymentAction } from '../core/kerooMood';
+import { addExpense, payBill, removeAccount, removeEntry, updateExpense, type ExpenseInput } from '../db/records';
 import { billsDueCents, committedInstallments, monthEntries, monthOutlook, sumEntries } from '../core/spending';
 import type { RecurringBill } from '../types';
 
@@ -87,11 +86,43 @@ describe('paid bills', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
 
+  const paid = { date: '2026-12-19', note: 'Conta paga' };
+
+  it('book the expense, the balance, the month envelope and the next due date', async () => {
+    const { accountId: id } = await addExpense(db, input(), defaults);
+    await db.monthly_envelopes.add({
+      id: 'cat_1_4_2026-12', categoryId: 'cat_1_4', yearMonth: '2026-12',
+      assignedCents: 20_000, activityCents: 1_000, availableCents: 19_000,
+    });
+    const row = await payBill(db, { ...bill, paymentAccountId: id }, paid, defaults);
+
+    expect(await db.transactions.get(row.id)).toMatchObject({
+      accountId: id, date: '2026-12-19', amountCents: 9_990, type: 'expense', payee: 'Internet',
+      notes: 'Conta paga', subscriptionId: 'bill-1', billDueDate: '2026-12-20',
+    });
+    expect(await balances()).toEqual([-19_990]);
+    expect(await db.monthly_envelopes.get('cat_1_4_2026-12')).toMatchObject({
+      assignedCents: 20_000, activityCents: 10_990, availableCents: 9_010,
+    });
+    expect(await db.recurring_bills.get('bill-1')).toMatchObject({
+      nextDueDate: '2027-01-20', lastPaymentDate: '2026-12-19', amountCents: 9_990,
+    });
+  });
+
+  it('come out of a fitting account when their own is missing or hidden', async () => {
+    const row = await payBill(db, bill, paid, defaults);
+    const [account] = await db.accounts.toArray();
+    expect(account).toMatchObject({ id: row.accountId, name: 'Conta', type: 'checking', currentBalanceCents: -9_990 });
+    expect(await db.monthly_envelopes.get('cat_1_4_2026-12')).toMatchObject({
+      assignedCents: 0, activityCents: 9_990, availableCents: -9_990,
+    });
+  });
+
   it('are due again, with the money back, when the payment is removed', async () => {
     await addExpense(db, input(), defaults);
     const account = (await db.accounts.toArray())[0];
     await db.recurring_bills.add({ ...bill, paymentAccountId: account.id });
-    await handleBillPaymentAction({ bill, paymentDate: '2026-12-19', paymentAccountId: account.id, db });
+    await payBill(db, { ...bill, paymentAccountId: account.id }, paid, defaults);
     expect((await db.recurring_bills.get('bill-1'))?.nextDueDate).toBe('2027-01-20');
 
     const payment = (await db.transactions.toArray()).find((t) => t.subscriptionId)!;

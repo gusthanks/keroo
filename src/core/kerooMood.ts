@@ -18,31 +18,13 @@
  *   Priority 3: Imminent Obligations & Caution  ==> 'alert'
  *   Priority 4: Prosperity & Thriving Surplus   ==> 'thriving'
  *   Priority 5: Default Equilibrium             ==> 'calm'
- *
- * Also provides:
- *   - Proactive bill check-in queue generator prioritizing overdue, due today, and due soon bills.
- *   - Bill check-in action handlers (payment commitment, snoozing, and inline amount editing).
  */
 
 import type {
   Cents,
-  ISODate,
   KerooMood,
-  RecurringBill,
 } from '../types';
 export type { KerooMood } from '../types';
-import { assertIntegerCents } from './currency';
-import { advanceNextDueDate } from './subscriptions';
-import { getLocalTodayISO } from './dates';
-
-/** Generates a unique id (crypto.randomUUID when available, timestamp fallback otherwise). */
-function generateEntityId(prefix: string): string {
-  const c: Crypto | undefined = (globalThis as { crypto?: Crypto }).crypto;
-  if (c && typeof c.randomUUID === 'function') {
-    return c.randomUUID();
-  }
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-}
 
 // ============================================================================
 // Types & Enums
@@ -87,25 +69,6 @@ export interface KerooMoodEvaluation {
   timestamp: number;
   toString(): string;
   valueOf(): string;
-}
-
-export interface BillPaymentActionResult {
-  updatedBill: RecurringBill;
-  paymentTransaction?: {
-    id?: string;
-    accountId: string;
-    date: ISODate;
-    amountCents: Cents;
-    type: 'expense';
-    categoryId: string;
-    payee: string;
-    notes: string;
-    status: 'cleared';
-    subscriptionId?: string;
-    createdAt?: string;
-    updatedAt?: string;
-  };
-  newMoodEvaluation?: KerooMoodEvaluation;
 }
 
 // ============================================================================
@@ -309,146 +272,4 @@ export function evaluateKerooMood(metrics: KerooMetrics): KerooMoodEvaluation {
     'Tudo sob controle e em equilíbrio por aqui.',
     'Everything is in calm equilibrium.'
   );
-}
-
-// ============================================================================
-// Proactive Bill Check-In Queue Generator
-// ============================================================================
-
-// ============================================================================
-// Bill Check-In Action Handlers
-// ============================================================================
-
-/**
- * Handles the `[✅ Paid!]` 1-click check-in action:
- * - Advances the bill to the next billing cycle using anchorDay preservation.
- * - Sets lastPaymentDate to paymentDate.
- * - Clears any active snooze.
- * - Constructs a corresponding cleared expense transaction record.
- *
- * Supports both pure in-memory invocation and optional database execution.
- */
-export async function handleBillPaymentAction(
-  billOrParams:
-    | RecurringBill
-    | {
-        bill: RecurringBill;
-        paymentDate: ISODate;
-        paymentAccountId?: string;
-        amountCents?: Cents;
-        db?: any;
-        /** Ledger note for the payment transaction (callers pass a translated string). */
-        note?: string;
-      },
-  paymentDateArg?: ISODate,
-  optionsArg?: { paymentAccountId?: string; amountCents?: Cents; db?: any; note?: string }
-): Promise<BillPaymentActionResult> {
-  let bill: RecurringBill;
-  let paymentDate: ISODate;
-  let paymentAccountId: string;
-  let amountCents: Cents;
-  let db: any = undefined;
-
-  if ('bill' in billOrParams) {
-    bill = billOrParams.bill;
-    paymentDate = billOrParams.paymentDate || getLocalTodayISO();
-    paymentAccountId = billOrParams.paymentAccountId || bill.paymentAccountId;
-    amountCents = billOrParams.amountCents ?? bill.amountCents;
-    db = billOrParams.db;
-  } else {
-    bill = billOrParams;
-    paymentDate = paymentDateArg || getLocalTodayISO();
-    paymentAccountId = optionsArg?.paymentAccountId || bill.paymentAccountId;
-    amountCents = optionsArg?.amountCents ?? bill.amountCents;
-    db = optionsArg?.db;
-  }
-
-  assertIntegerCents(amountCents, 'handleBillPaymentAction: amountCents');
-
-  const nextDueDate = advanceNextDueDate(bill.nextDueDate, bill.cadence, bill.anchorDay);
-  const nowIso = new Date().toISOString();
-  // The bill's own amountCents is intentionally preserved: a one-off different
-  // paid amount only affects this payment transaction and the balance debit.
-  const updatedBill: RecurringBill = {
-    ...bill,
-    lastPaymentDate: paymentDate,
-    nextDueDate,
-    paymentStatus: 'UPCOMING_SAFE',
-    snoozedUntilDate: undefined,
-    updatedAt: nowIso,
-  };
-
-  const paymentNote =
-    ('bill' in billOrParams ? billOrParams.note : optionsArg?.note) ??
-    `Recurring payment: ${bill.name}`;
-
-  const paymentTransaction = {
-    id: generateEntityId('tx'),
-    accountId: paymentAccountId,
-    date: paymentDate,
-    amountCents,
-    type: 'expense' as const,
-    categoryId: bill.categoryId,
-    payee: bill.name,
-    notes: paymentNote,
-    status: 'cleared' as const,
-    subscriptionId: bill.id,
-    billDueDate: bill.nextDueDate,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
-
-  // If a Dexie database instance is passed, execute atomically
-  if (db && typeof db.transaction === 'function') {
-    await db.transaction(
-      'rw',
-      [db.recurring_bills, db.transactions, db.accounts, db.monthly_envelopes],
-      async () => {
-        const account = await db.accounts.get(paymentAccountId);
-        if (!account) {
-          throw new Error(
-            `[KerooMoodError] handleBillPaymentAction: payment account "${paymentAccountId}" not found`
-          );
-        }
-
-        await db.recurring_bills.put(updatedBill);
-        const bookedEnvelopeId = bill.categoryId
-          ? `${bill.categoryId}_${paymentDate.slice(0, 7)}`
-          : undefined;
-        await db.transactions.add({ ...paymentTransaction, envelopeId: bookedEnvelopeId });
-
-        await db.accounts.update(paymentAccountId, {
-          currentBalanceCents: account.currentBalanceCents - amountCents,
-          updatedAt: nowIso,
-        });
-
-        // Book the payment against the month envelope of the bill's category.
-        if (bill.categoryId) {
-          const yearMonth = paymentDate.slice(0, 7);
-          const envelopeId = `${bill.categoryId}_${yearMonth}`;
-          const envelope = await db.monthly_envelopes.get(envelopeId);
-          if (envelope) {
-            await db.monthly_envelopes.update(envelopeId, {
-              activityCents: envelope.activityCents + amountCents,
-              availableCents: envelope.availableCents - amountCents,
-            });
-          } else {
-            await db.monthly_envelopes.add({
-              id: envelopeId,
-              categoryId: bill.categoryId,
-              yearMonth,
-              assignedCents: 0,
-              activityCents: amountCents,
-              availableCents: -amountCents,
-            });
-          }
-        }
-      }
-    );
-  }
-
-  return {
-    updatedBill,
-    paymentTransaction,
-  };
 }

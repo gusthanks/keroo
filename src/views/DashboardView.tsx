@@ -4,8 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { DatabaseBackup } from 'lucide-react';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
+import { accountDefaults } from '../i18n/accountDefaults';
 import type { RecurringBill, SupportedCurrency } from '../types';
-import { handleBillPaymentAction } from '../core/kerooMood';
 import {
   billsDueCents,
   committedInstallments,
@@ -16,7 +16,7 @@ import {
 import { formatCurrency, defaultCurrencyFor, parseCurrencyToCents } from '../core/currency';
 import { diffCalendarDays, getLocalTodayISO } from '../core/dates';
 import { selectRadarBills } from '../core/accountForms';
-import { ensureAccount } from '../db/records';
+import { payBill } from '../db/records';
 import { evaluateBackupReminder, readLastBackupAt } from '../core/backup';
 import { useSync } from '../components/sync';
 import { Button } from '../components/common/Button';
@@ -59,7 +59,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
   const plans = useLiveQuery(() => db.installment_plans.toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
-  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const bills = useLiveQuery(() => db.recurring_bills.toArray(), [], []);
   const settings = useLiveQuery(() => db.user_settings.get('global'));
 
@@ -82,16 +81,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
     setBusyBill(bill.id);
     setError(null);
     try {
-      const accountId =
-        accounts.find((a) => a.id === bill.paymentAccountId && !a.isArchived)?.id ??
-        (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
-      await handleBillPaymentAction({
-        bill,
-        paymentDate: today,
-        paymentAccountId: accountId,
-        db,
-        note: t('dashboard.bill_payment_note', { name: bill.name }),
-      });
+      const note = t('dashboard.bill_payment_note', { name: bill.name });
+      await payBill(db, bill, { date: today, note }, accountDefaults(t, currency));
     } catch (err) {
       console.error(err);
       setError(t('sheet.err_save'));

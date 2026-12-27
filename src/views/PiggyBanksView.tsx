@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
+import { accountDefaults } from '../i18n/accountDefaults';
 import type { Cents, PiggyBank, SupportedCurrency } from '../types';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
 import { getLocalTodayISO } from '../core/dates';
@@ -108,7 +109,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
     const cents = parseCurrencyToCents(amountInputStr, { locale: language, currency });
     if (cents <= 0) return;
 
-    const accId = selectedAccountId || (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
+    const accId = selectedAccountId || (await ensureAccount(db, 'pix', accountDefaults(t, currency))).id;
 
     const piggyId = activePiggy.id;
     const isDeposit = actionType === 'deposit';

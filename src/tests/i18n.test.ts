@@ -587,7 +587,7 @@ describe('Translation keys used by the UI exist in both languages', () => {
   });
 
   it('has no text that nothing in the app uses', () => {
-    const sources = [...UI_SOURCE_FILES, 'src/i18n/index.tsx', 'src/db/syncEngine.ts', 'src/db/records.ts']
+    const sources = [...UI_SOURCE_FILES, 'src/i18n/index.tsx', 'src/i18n/accountDefaults.ts', 'src/db/syncEngine.ts', 'src/db/records.ts']
       .map(readSource)
       .join('\n');
     const dynamic = new Set(dynamicKeys);

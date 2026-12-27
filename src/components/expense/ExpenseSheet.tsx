@@ -16,6 +16,7 @@ import { applyAutoRules } from '../../core/autoRules';
 import { formatCurrency } from '../../core/currency';
 import { getLocalTodayISO } from '../../core/dates';
 import { useTranslation } from '../../i18n';
+import { accountDefaults } from '../../i18n/accountDefaults';
 import { Modal } from '../common/Modal';
 import { Button } from '../common/Button';
 import type { PaymentMethod, SupportedCurrency, Transaction } from '../../types';
@@ -174,10 +175,7 @@ const ExpenseForm: React.FC<ExpenseSheetProps> = ({ onClose, currency, editId })
       installments,
       cycle: needsCycle ? { closingDay: day(closing), dueDay: day(due) } : undefined,
     };
-    const defaults = {
-      currency,
-      names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') },
-    };
+    const defaults = accountDefaults(t, currency);
     setBusy(true);
     try {
       if (editId) await updateExpense(db, editId, input, defaults);

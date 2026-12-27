@@ -17,7 +17,7 @@ import type {
 } from '../types';
 import { addDaysISO, addMonths, formatISODate, parseISODate } from '../core/dates';
 import { createInstallmentPlan } from '../core/installments';
-import { getCadenceMonthDelta } from '../core/subscriptions';
+import { getCadenceMonthDelta, recordBillPayment } from '../core/subscriptions';
 import en from '../i18n/en-US.json';
 import pt from '../i18n/pt-BR.json';
 import { LedgerError, deleteTransaction, isPlainTransaction, updateTransaction } from './ledger';
@@ -174,6 +174,60 @@ async function shiftEnvelope(db: KerooDatabase, envelopeId: string | undefined, 
     activityCents: envelope.activityCents + spentDelta,
     availableCents: envelope.availableCents - spentDelta,
   });
+}
+
+/**
+ * Records the payment of a bill's open cycle: the expense, the balance, the category's month
+ * envelope and the bill's next due date. The money leaves the bill's own account, or a
+ * fitting one when that account is gone or hidden.
+ */
+export async function payBill(
+  db: KerooDatabase,
+  bill: RecurringBill,
+  payment: { date: ISODate; note: string },
+  defaults: ExpenseDefaults
+): Promise<Transaction> {
+  return db.transaction(
+    'rw',
+    [db.accounts, db.transactions, db.recurring_bills, db.monthly_envelopes],
+    async () => {
+      const own = await db.accounts.get(bill.paymentAccountId);
+      const account = own && !own.isArchived ? own : await ensureAccount(db, 'pix', defaults);
+      const nowIso = new Date().toISOString();
+      const envelopeId = bill.categoryId ? `${bill.categoryId}_${payment.date.slice(0, 7)}` : undefined;
+      const row: Transaction = {
+        id: crypto.randomUUID(),
+        accountId: account.id,
+        date: payment.date,
+        amountCents: bill.amountCents,
+        type: 'expense',
+        categoryId: bill.categoryId,
+        payee: bill.name,
+        notes: payment.note,
+        status: 'cleared',
+        subscriptionId: bill.id,
+        billDueDate: bill.nextDueDate,
+        envelopeId,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      await db.recurring_bills.put(recordBillPayment(bill, payment.date));
+      await db.transactions.add(row);
+      await shift(db, account.id, -bill.amountCents);
+      if (envelopeId && !(await db.monthly_envelopes.get(envelopeId))) {
+        await db.monthly_envelopes.add({
+          id: envelopeId,
+          categoryId: bill.categoryId,
+          yearMonth: payment.date.slice(0, 7),
+          assignedCents: 0,
+          activityCents: 0,
+          availableCents: 0,
+        });
+      }
+      await shiftEnvelope(db, envelopeId, bill.amountCents);
+      return row;
+    }
+  );
 }
 
 /** Takes a payment back: money returns and, for the latest payment, the bill is due again. */

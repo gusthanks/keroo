@@ -299,7 +299,6 @@
     "anchor_helper": "Due day: {day}",
     "pay_account_label": "Payment Account",
     "save_button": "Save Subscription",
-    "err_account_not_found": "Payment account not found.",
     "err_pay": "Error recording payment",
     "err_snooze": "Error snoozing reminder",
     "err_invalid_start": "Invalid start date.",

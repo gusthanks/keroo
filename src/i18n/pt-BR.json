@@ -299,7 +299,6 @@
     "anchor_helper": "Vence todo dia {day}",
     "pay_account_label": "Conta de Pagamento",
     "save_button": "Salvar Assinatura",
-    "err_account_not_found": "Conta de pagamento não encontrada.",
     "err_pay": "Erro ao registrar pagamento",
     "err_snooze": "Erro ao adiar lembrete",
     "err_invalid_start": "Data de início inválida.",

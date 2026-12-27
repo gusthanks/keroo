@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
+import { accountDefaults } from '../i18n/accountDefaults';
 import type {
   RecurringBill,
   SubscriptionCadence,
@@ -10,7 +11,6 @@ import type {
 import {
   calculateAnnualCommitment,
   evaluateSubscriptionStatus,
-  recordBillPayment,
   snoozeBillReminder,
 } from '../core/subscriptions';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
@@ -30,7 +30,7 @@ import {
   Trash2,
   Pencil,
 } from 'lucide-react';
-import { ensureAccount } from '../db/records';
+import { ensureAccount, payBill } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface SubscriptionsViewProps {
@@ -86,60 +86,17 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
   const findOriginalBill = (billId: string): RecurringBill | undefined =>
     bills.find((b) => b.id === billId);
 
-  const payBill = async (bill: RecurringBill, payAccountId: string) => {
-    const updatedBill = recordBillPayment(bill, today);
-
-    await db.transaction('rw', [db.recurring_bills, db.transactions, db.accounts], async () => {
-      const acc = await db.accounts.get(payAccountId);
-      if (!acc) {
-        throw new Error(t('subscriptions.err_account_not_found'));
-      }
-
-      await db.recurring_bills.put(updatedBill);
-
-      // Record payment transaction
-      const txId = crypto.randomUUID();
-      await db.transactions.add({
-        id: txId,
-        accountId: payAccountId,
-        date: today,
-        amountCents: bill.amountCents,
-        type: 'expense',
-        categoryId: bill.categoryId,
-        payee: bill.name,
-        // Persisted ledger note, written once in the active language (same wording as the Dashboard).
-        notes: t('dashboard.bill_payment_note', { name: bill.name }),
-        status: 'cleared',
-        subscriptionId: bill.id,
-        billDueDate: bill.nextDueDate,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-
-      // Deduct from the same paying account
-      await db.accounts.update(acc.id, {
-        currentBalanceCents: acc.currentBalanceCents - bill.amountCents,
-        updatedAt: new Date().toISOString(),
-      });
-    });
-  };
-
   // Handle Quick Pay Action
   const handleQuickPay = async (billId: string) => {
     if (busyBillId) return;
     const bill = findOriginalBill(billId);
     if (!bill) return;
 
-    // Resolve the paying account ONCE and use it for both the tx and the balance
-    const payAccountId =
-      bill.paymentAccountId && accounts.some((a) => a.id === bill.paymentAccountId)
-        ? bill.paymentAccountId
-        : (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
-
     setActionError(null);
     setBusyBillId(billId);
     try {
-      await payBill(bill, payAccountId);
+      const note = t('dashboard.bill_payment_note', { name: bill.name });
+      await payBill(db, bill, { date: today, note }, accountDefaults(t, currency));
     } catch (err: any) {
       setActionError(err?.message || t('subscriptions.err_pay'));
     } finally {
@@ -194,7 +151,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
       return;
     }
 
-    const accId = accountId || (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
+    const accId = accountId || (await ensureAccount(db, 'pix', accountDefaults(t, currency))).id;
     const catId = categoryId || (categories[0]?.id ?? '');
     // Month-based and day-based cadences both anchor on the start date's day
     const anchorDay = derivedAnchorDay;
