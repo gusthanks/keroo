@@ -129,6 +129,30 @@ export interface TransactionEdit {
   notes: string;
 }
 
+/** Adds a plain income or expense and moves its account's balance. */
+export async function addTransaction(db: KerooDatabase, input: TransactionEdit): Promise<Transaction> {
+  const nowIso = new Date().toISOString();
+  const row: Transaction = {
+    id: crypto.randomUUID(),
+    accountId: input.accountId,
+    date: input.date,
+    amountCents: input.amountCents,
+    type: input.type,
+    categoryId: input.categoryId,
+    payee: input.payee.trim(),
+    notes: input.notes.trim(),
+    status: 'cleared',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  await db.transaction('rw', [db.transactions, db.accounts], async () => {
+    await db.transactions.add(row);
+    const effect = input.type === 'income' ? input.amountCents : -input.amountCents;
+    await shiftBalance(db, input.accountId, effect, nowIso, { required: false });
+  });
+  return row;
+}
+
 /**
  * Rewrites a plain income/expense row and moves the balance difference: the old amount
  * is taken back from the old account and the new amount is applied to the new one.
