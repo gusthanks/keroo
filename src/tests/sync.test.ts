@@ -117,7 +117,8 @@ async function makeDevice(server: Server, kind: SyncDeviceKind, seeded = true): 
     fetchFn: server.fetchFn,
     safety: createDexieSafetyStore(`keroo_sync_safety_${id}`),
     deviceKind: kind,
-    debounceMs: 0, // the tests call sync() themselves
+    debounceMs: 0,
+      missingRetryMs: 0, // the tests call sync() themselves
   });
   engine.attach();
   return {
@@ -244,20 +245,51 @@ describe('sync endpoint (server handler on in-memory storage)', () => {
     expect(storage.files.size).toBe(0);
   });
 
-  it('serves one key per deployment: a second key gets 403 and costs no storage calls', async () => {
+  it('serves one key per deployment: other keys get 403 and cost no storage calls at all', async () => {
     await call(handle, 'PUT', { headers: { 'X-Keroo-If-Version': 'none' }, body: envelope() });
     expect(storage.files.has(OWNER_PATH)).toBe(true);
     const before = { ...storage.stats };
 
-    expect((await call(handle, 'GET', { auth: otherToken })).status).toBe(403);
-    // The refusal re-reads the owner once (it may have been reset elsewhere), then stays cached.
-    const afterFirst = storage.stats.reads;
+    // A stranger hammering the public address with made-up keys.
+    for (let index = 0; index < 200; index += 1) {
+      const madeUp = index.toString(16).padStart(64, 'c');
+      expect((await call(handle, 'GET', { auth: madeUp })).status).toBe(403);
+    }
     expect((await call(handle, 'PUT', { auth: otherToken, headers: { 'X-Keroo-If-Version': 'none' }, body: envelope() })).status).toBe(403);
     expect((await call(handle, 'DELETE', { auth: otherToken })).status).toBe(403);
-    expect(storage.stats.writes).toBe(before.writes);
-    expect(storage.stats.removes).toBe(before.removes);
-    expect(storage.stats.reads - afterFirst).toBeLessThanOrEqual(2);
+    expect(storage.stats).toEqual(before);
     expect(storage.files.size).toBe(2);
+  });
+
+  it('a fresh server instance learns the owner with one read, then refuses strangers for free', async () => {
+    await call(handle, 'PUT', { headers: { 'X-Keroo-If-Version': 'none' }, body: envelope() });
+    let clock = 1_000_000;
+    const cold = createSyncHandler(storage, { now: () => clock });
+    const before = storage.stats.reads;
+    for (let index = 0; index < 50; index += 1) {
+      expect((await call(cold, 'GET', { auth: otherToken })).status).toBe(403);
+    }
+    expect(storage.stats.reads - before).toBe(1);
+    // The owner is looked up again only after ten minutes.
+    clock += 9 * 60_000;
+    await call(cold, 'GET', { auth: otherToken });
+    expect(storage.stats.reads - before).toBe(1);
+    clock += 2 * 60_000;
+    await call(cold, 'GET', { auth: otherToken });
+    await call(cold, 'GET', { auth: otherToken });
+    expect(storage.stats.reads - before).toBe(2);
+  });
+
+  it('"no copy here" always comes from the storage, never from memory', async () => {
+    const other = createSyncHandler(storage);
+    expect((await call(other, 'GET')).status).toBe(404); // this instance has seen "no owner"
+    expect((await call(other, 'DELETE')).status).toBe(404);
+    // The owner uploads through another instance; the first one must see it at once,
+    // because the app turns sync off on a device that is told the copy is gone.
+    await call(handle, 'PUT', { headers: { 'X-Keroo-If-Version': 'none' }, body: envelope() });
+    expect((await call(other, 'GET')).status).toBe(200);
+    expect((await call(other, 'DELETE')).status).toBe(204);
+    expect(storage.files.size).toBe(0);
   });
 
   it('lets the owner delete the copy, which frees the deployment for a new key', async () => {
@@ -458,6 +490,7 @@ describe('two devices through the sync endpoint', () => {
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       deviceKind: 'mobile',
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     phone.engine.attach()(); // detach the first engine's hooks
     engine.attach();
@@ -490,6 +523,7 @@ describe('two devices through the sync endpoint', () => {
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       deviceKind: 'mobile',
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     engine.attach();
     await engine.sync();
@@ -516,6 +550,7 @@ describe('two devices through the sync endpoint', () => {
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       deviceKind: 'mobile',
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     engine.attach();
     await phone.db.transactions.add(makeTx('t2', 'Antes do reset'));
@@ -551,6 +586,111 @@ describe('two devices through the sync endpoint', () => {
     expect(pc.engine.getView().status).toBe('conflict');
   });
 
+  describe('an upload whose answer never arrives (page frozen or connection dropped)', () => {
+    /** Phone engine whose next upload reaches the server but looks like a network failure. */
+    function phoneWithLostAnswer(): SyncEngine {
+      let lose = true;
+      const lossy = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const response = await server.fetchFn(input, init);
+        if (init?.method === 'PUT' && lose) {
+          lose = false;
+          expect(response.status).toBe(200);
+          throw new TypeError('connection dropped after the server saved the copy');
+        }
+        return response;
+      }) as typeof fetch;
+      phone.engine.attach()();
+      const engine = new SyncEngine({
+        db: phone.db,
+        storage: phone.state,
+        fetchFn: lossy,
+        safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
+        deviceKind: 'mobile',
+        debounceMs: 0,
+      missingRetryMs: 0,
+      });
+      engine.attach();
+      return engine;
+    }
+
+    it('is recognised as this device\'s own on the next cycle: no conflict, nothing replaced', async () => {
+      const engine = phoneWithLostAnswer();
+      await phone.db.transactions.add(makeTx('t2', 'Antes de fechar'));
+      await engine.flush();
+      expect(engine.getView()).toMatchObject({ status: 'offline', hasLocalChanges: true });
+
+      await engine.sync();
+      expect(engine.getView()).toMatchObject({
+        status: 'synced',
+        hasLocalChanges: false,
+        conflict: null,
+        notice: null,
+        safetyCopy: null, // nothing was replaced, so no safety copy was made
+      });
+      expect(await phone.payees()).toEqual(['Antes de fechar', 'Padaria']);
+      await pc.engine.sync();
+      expect(await pc.payees()).toEqual(['Antes de fechar', 'Padaria']);
+    });
+
+    it('followed by more changes here simply uploads the newer state', async () => {
+      const engine = phoneWithLostAnswer();
+      await phone.db.transactions.add(makeTx('t2', 'Antes de fechar'));
+      await engine.flush();
+      await phone.db.transactions.add(makeTx('t3', 'Depois de reabrir'));
+      await engine.sync();
+      expect(engine.getView()).toMatchObject({ status: 'synced', hasLocalChanges: false, conflict: null });
+      await pc.engine.sync();
+      expect(await pc.payees()).toEqual(['Antes de fechar', 'Depois de reabrir', 'Padaria']);
+    });
+
+    it('that the other device then built on is received, not fought over', async () => {
+      const engine = phoneWithLostAnswer();
+      await phone.db.transactions.add(makeTx('t2', 'Antes de fechar'));
+      await engine.flush();
+      // The PC receives that upload, adds to it and uploads twice.
+      await pc.engine.sync();
+      await pc.db.transactions.add(makeTx('pc1', 'Feito no PC'));
+      await pc.engine.sync();
+      await pc.db.transactions.add(makeTx('pc2', 'Mais um no PC'));
+      await pc.engine.sync();
+
+      await engine.sync();
+      expect(engine.getView()).toMatchObject({ status: 'synced', conflict: null, notice: 'received' });
+      expect(await phone.payees()).toEqual(['Antes de fechar', 'Feito no PC', 'Mais um no PC', 'Padaria']);
+    });
+
+    it('still stops in a conflict when both devices really changed after it', async () => {
+      const engine = phoneWithLostAnswer();
+      await phone.db.transactions.add(makeTx('t2', 'Antes de fechar'));
+      await engine.flush();
+      await pc.engine.sync();
+      await pc.db.transactions.add(makeTx('pc1', 'Feito no PC'));
+      await pc.engine.sync();
+      await phone.db.transactions.add(makeTx('t3', 'Depois, no celular'));
+
+      await engine.sync();
+      expect(engine.getView().status).toBe('conflict');
+      expect(await phone.payees()).toEqual(['Antes de fechar', 'Depois, no celular', 'Padaria']);
+    });
+  });
+
+  it('conflict, keep this device, while offline: the choice is kept and sent later without asking again', async () => {
+    await pc.db.transactions.add(makeTx('pc1', 'Feito no PC'));
+    await phone.db.transactions.add(makeTx('ph1', 'Feito no celular'));
+    await pc.engine.sync();
+    await phone.engine.sync();
+    expect(phone.engine.getView().status).toBe('conflict');
+
+    server.offline = true;
+    await phone.engine.resolveConflict('local');
+    expect(phone.engine.getView()).toMatchObject({ status: 'offline', conflict: null, hasLocalChanges: true });
+    server.offline = false;
+    await phone.engine.sync();
+    expect(phone.engine.getView()).toMatchObject({ status: 'synced', conflict: null, hasLocalChanges: false });
+    await pc.engine.sync();
+    expect(await pc.payees()).toEqual(['Feito no celular', 'Padaria']);
+  });
+
   it('the state survives a reload of the app', async () => {
     await phone.db.transactions.add(makeTx('t2', 'Antes de fechar'));
     const reopened = new SyncEngine({
@@ -560,6 +700,7 @@ describe('two devices through the sync endpoint', () => {
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       deviceKind: 'mobile',
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     expect(reopened.getView()).toMatchObject({ connected: true, status: 'pending', hasLocalChanges: true });
     expect(reopened.getView().formattedKey).toBe(key);
@@ -607,6 +748,7 @@ describe('two devices through the sync endpoint', () => {
       fetchFn: server.fetchFn,
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     wiped.attach();
     expect(wiped.getView().connected).toBe(false);
@@ -668,6 +810,7 @@ describe('turning sync on: failure cases', () => {
         fetchFn: (async () => new Response('nope', { status })) as typeof fetch,
         safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
         debounceMs: 0,
+      missingRetryMs: 0,
       });
       await expect(engine.activate()).rejects.toMatchObject({ code: 'NOT_CONFIGURED' });
       expect(engine.getView().connected).toBe(false);
@@ -685,6 +828,7 @@ describe('turning sync on: failure cases', () => {
       fetchFn: (async () => new Response('{}', { status: 502 })) as typeof fetch,
       safety: createDexieSafetyStore(`keroo_sync_safety_${unique()}`),
       debounceMs: 0,
+      missingRetryMs: 0,
     });
     await failing.sync();
     expect(failing.getView()).toMatchObject({ status: 'error', errorCode: 'SERVER', hasLocalChanges: true });

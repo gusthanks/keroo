@@ -17,8 +17,16 @@
  *   DELETE  -> removes the copy and frees the deployment for a new key. 204.
  *
  * One deployment serves one sync key: the first key that uploads becomes the owner and
- * every other token gets 403 without touching the storage again. That keeps a stranger
- * from filling the owner's storage through this public address.
+ * every other token gets 403. The address is public, so what a stranger can cost matters:
+ * the owner is remembered in memory, and a request with any other token is refused from
+ * that memory, without a storage call. A server instance reads the owner record once
+ * when it starts and again at most every ten minutes.
+ *
+ * What a stranger can still do: while NO key owns the deployment (before the first
+ * upload, or after the copy was deleted), each request costs one storage read, and an
+ * upload takes the deployment (the real owner then sees "another key" and has to empty
+ * the store). Once a key owns it: nothing to the copy (no read, write or delete), and no
+ * storage calls beyond that occasional owner lookup.
  */
 
 export const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -26,7 +34,12 @@ export const OWNER_PATH = 'sync/owner.json';
 export const ENVELOPE_MAGIC = [0x4b, 0x52, 0x53, 0x31]; // "KRS1"
 
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
-const OWNER_CACHE_MS = 60_000;
+/**
+ * How long a known owner is trusted from memory. A reset shows up elsewhere after this.
+ * "Nobody owns this yet" is never remembered: an answer of "no copy here" must always
+ * come from the storage, because the app turns sync off when it hears it.
+ */
+const OWNER_CACHE_MS = 10 * 60_000;
 
 /** Thrown by a storage when a conditional write finds another version (or an existing file). */
 export class PreconditionFailed extends Error {
@@ -75,7 +88,9 @@ export function createSyncHandler(storage, options = {}) {
   let ownerCache = null;
 
   async function loadOwner(force = false) {
-    if (!force && ownerCache && now() - ownerCache.at < OWNER_CACHE_MS) return ownerCache.vault;
+    if (!force && ownerCache && ownerCache.vault !== null && now() - ownerCache.at < OWNER_CACHE_MS) {
+      return ownerCache.vault;
+    }
     const found = await storage.read(OWNER_PATH);
     let vault = null;
     if (found && 'bytes' in found) {
@@ -115,9 +130,8 @@ export function createSyncHandler(storage, options = {}) {
       const vault = await sha256Hex(token);
       const dataPath = `sync/${vault}.bin`;
       let owner = await loadOwner();
-      // A cached "someone else owns this" may be stale after a reset from another
-      // instance, so it is checked once more before refusing.
-      if (owner !== null && owner !== vault) owner = await loadOwner(true);
+      // Refused from memory: a stranger's request must not cost a storage call. (After a
+      // reset done through another instance, a new key can see this for up to ten minutes.)
       if (owner !== null && owner !== vault) return json(403, { error: 'other_key' });
 
       if (method === 'GET') {

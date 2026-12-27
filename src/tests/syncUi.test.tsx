@@ -97,6 +97,7 @@ async function makeDevice(
     safety: createDexieSafetyStore(`keroo_syncui_safety_${unique()}`),
     deviceKind: kind,
     debounceMs: 0,
+      missingRetryMs: 0,
   });
   return { db, state: state as MemoryState, engine };
 }

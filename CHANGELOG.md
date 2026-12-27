@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
   - One deployment serves one sync key (the first key that uploads owns it). Reset, loading demo data and the "forgot password" erase turn sync off on that device first, so emptied data never replaces the server copy.
   - Without the endpoint (GitHub Pages, `npm run app`, any static host) or without a store, the card says so and Keroo stays local-only. Nothing is sent anywhere unless sync is turned on.
   - A header chip shows the sync state while sync is on.
+  - An upload whose answer never arrives (the phone freezes the page, the connection drops) is recognised on the next cycle through snapshot ids, so a device never reports a conflict with its own upload.
+  - Requests with any other key are refused from memory, without a storage call, so a stranger cannot use up the storage allowance through the public address once a key owns the deployment.
 
 ### Fixed
 

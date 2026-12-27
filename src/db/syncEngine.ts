@@ -22,6 +22,12 @@
  *                                       to the safety copy
  *     gone             (any)            sync turns itself off on this device
  *
+ * An upload can reach the server without this device ever seeing the answer (the phone
+ * freezes the page, the connection drops). So every snapshot carries an id and the ids of
+ * the snapshots it was built on, and a device remembers the ids it tried to upload. A
+ * "newer" server copy that turns out to be this device's own upload, or one built on it,
+ * is recognised as such and is not treated as a conflict.
+ *
  * Nothing here merges rows: account balances are stored running totals, and two edited
  * snapshots cannot be combined safely. That is why the conflict case stops and asks.
  *
@@ -174,11 +180,24 @@ interface StoredState {
   dirty: string | null;
   lastChangeAt: string | null;
   lastSyncAt: string | null;
+  /** Ids of the snapshot this device last saw or wrote and of its ancestors, newest first. */
+  head: string[];
+  /** Uploads sent without a seen answer yet: snapshot id and the dirty mark it carried. */
+  attempts: UploadAttempt[];
+}
+
+interface UploadAttempt {
+  id: string;
+  dirty: string | null;
 }
 
 interface SyncPayload {
   format: 'keroo-sync';
   version: 1;
+  /** Unique id of this snapshot. */
+  id: string;
+  /** Ids of the snapshots this one was built on, newest first. */
+  ancestors: string[];
   savedAt: string;
   deviceKind: SyncDeviceKind;
   backup: KerooBackup;
@@ -196,9 +215,14 @@ export interface SyncEngineOptions {
   now?: () => Date;
   /** Upload this long after the last local change. 0 or less: the caller drives `sync()`. */
   debounceMs?: number;
+  /** Wait before asking a second time when the server says the copy is gone. */
+  missingRetryMs?: number;
 }
 
 const DIRTY_WRITE_THROTTLE_MS = 200;
+const MISSING_RETRY_MS = 1_500;
+const MAX_HEAD_IDS = 40;
+const MAX_ATTEMPTS = 5;
 const KEEPALIVE_MAX_BYTES = 48 * 1024;
 
 /** Dexie-backed safety store in its own database, so a restore of the main one never touches it. */
@@ -248,11 +272,29 @@ function parseStoredState(raw: string | null): StoredState | null {
       dirty: typeof value.dirty === 'string' ? value.dirty : null,
       lastChangeAt: typeof value.lastChangeAt === 'string' ? value.lastChangeAt : null,
       lastSyncAt: typeof value.lastSyncAt === 'string' ? value.lastSyncAt : null,
+      head: stringList(value.head),
+      attempts: Array.isArray(value.attempts)
+        ? value.attempts
+            .filter((item): item is Record<string, unknown> => isPlainObject(item) && typeof item.id === 'string')
+            .map((item) => ({ id: item.id as string, dirty: typeof item.dirty === 'string' ? item.dirty : null }))
+        : [],
     };
   } catch {
     return null;
   }
 }
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function newSnapshotId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+/** A snapshot's own id followed by the ids it was built on. */
+const lineOf = (payload: SyncPayload): string[] =>
+  [payload.id, ...payload.ancestors].filter((id) => id.length > 0).slice(0, MAX_HEAD_IDS);
 
 function parsePayload(text: string): SyncPayload {
   let raw: unknown;
@@ -273,6 +315,8 @@ function parsePayload(text: string): SyncPayload {
   return {
     format: 'keroo-sync',
     version: 1,
+    id: typeof raw.id === 'string' ? raw.id : '',
+    ancestors: stringList(raw.ancestors),
     savedAt: typeof raw.savedAt === 'string' ? raw.savedAt : '',
     deviceKind: raw.deviceKind === 'mobile' ? 'mobile' : 'desktop',
     backup,
@@ -309,6 +353,7 @@ export class SyncEngine {
   private readonly deviceKind: SyncDeviceKind;
   private readonly now: () => Date;
   private readonly debounceMs: number;
+  private readonly missingRetryMs: number;
 
   private listeners = new Set<() => void>();
   private view: SyncView = OFF_VIEW;
@@ -321,6 +366,8 @@ export class SyncEngine {
   /** Bumped on every local change; tells "changed while uploading" apart from "uploaded". */
   private generation = 0;
   private writtenGeneration = 0;
+  /** True once an upload read the dirty mark: the next change must write a new one at once. */
+  private tokenCaptured = false;
   private dirtyWriteTimer: ReturnType<typeof setTimeout> | null = null;
   private syncTimer: ReturnType<typeof setTimeout> | null = null;
   /** > 0 while this engine itself rewrites the database (those writes are not "changes"). */
@@ -340,6 +387,7 @@ export class SyncEngine {
     this.deviceKind = options.deviceKind ?? detectDeviceKind();
     this.now = options.now ?? (() => new Date());
     this.debounceMs = options.debounceMs ?? SYNC_DEBOUNCE_MS;
+    this.missingRetryMs = options.missingRetryMs ?? MISSING_RETRY_MS;
 
     const state = this.read();
     if (state) this.status = state.dirty ? 'pending' : 'synced';
@@ -414,7 +462,7 @@ export class SyncEngine {
     if (!state) return;
     // Bulk writes fire this once per row; one storage write per burst is enough, as long
     // as the stored mark is already set (an upload may have cleared it a moment ago).
-    if (state.dirty === null || this.dirtyWriteTimer === null) this.writeDirty();
+    if (state.dirty === null || this.dirtyWriteTimer === null || this.tokenCaptured) this.writeDirty();
     if (this.dirtyWriteTimer === null) {
       this.dirtyWriteTimer = setTimeout(() => {
         this.dirtyWriteTimer = null;
@@ -429,6 +477,7 @@ export class SyncEngine {
     const state = this.read();
     if (!state) return;
     this.writtenGeneration = this.generation;
+    this.tokenCaptured = false;
     this.write({
       ...state,
       dirty: `${this.now().getTime()}-${this.generation}-${Math.random().toString(36).slice(2, 8)}`,
@@ -467,7 +516,8 @@ export class SyncEngine {
       const key = generateSyncKey();
       const secrets = await this.secretsFor(key);
       const generation = this.generation;
-      const version = await this.upload(secrets, 'none');
+      const id = newSnapshotId();
+      const version = await this.upload(secrets, 'none', id, []);
       this.write({
         version: 1,
         key,
@@ -475,6 +525,8 @@ export class SyncEngine {
         dirty: this.generation === generation ? null : 'changed-during-activation',
         lastChangeAt: null,
         lastSyncAt: this.now().toISOString(),
+        head: [id],
+        attempts: [],
       });
       this.errorCode = null;
       this.setStatus(this.generation === generation ? 'synced' : 'pending');
@@ -509,6 +561,8 @@ export class SyncEngine {
         dirty: null,
         lastChangeAt: null,
         lastSyncAt: this.now().toISOString(),
+        head: lineOf(payload),
+        attempts: [],
       });
       this.errorCode = null;
       this.notice = 'received';
@@ -602,7 +656,12 @@ export class SyncEngine {
 
   private async cycle(started: StoredState, attempt: number): Promise<void> {
     const secrets = await this.secretsFor(started.key);
-    const response = await this.request('GET', secrets, { have: started.lastVersion });
+    let response = await this.request('GET', secrets, { have: started.lastVersion });
+    if (response.status === 404) {
+      // "The copy is gone" turns sync off here, so it is asked twice before it is believed.
+      if (this.missingRetryMs > 0) await new Promise((resolve) => setTimeout(resolve, this.missingRetryMs));
+      response = await this.request('GET', secrets, { have: started.lastVersion });
+    }
     // The request took time: the person may have changed something, or turned sync off.
     // Everything below decides on the state as it is now, never on the one read before.
     const state = this.current(started.key);
@@ -635,11 +694,49 @@ export class SyncEngine {
 
     const fresh = this.current(started.key);
     if (!fresh) return;
-    if (!fresh.dirty) {
+    const remoteLine = lineOf(payload);
+    let hasLocalChanges = fresh.dirty !== null;
+
+    // Was one of our own uploads (whose answer we never saw) the origin of this copy?
+    const landed = fresh.attempts.find((candidate) => remoteLine.includes(candidate.id));
+    if (landed) {
+      const changedSince = fresh.dirty !== landed.dirty;
+      if (payload.id === landed.id) {
+        // The server copy IS our upload: nothing to receive.
+        this.write({
+          ...fresh,
+          lastVersion: remoteVersion,
+          head: remoteLine,
+          attempts: [],
+          dirty: changedSince ? fresh.dirty : null,
+          lastSyncAt: this.now().toISOString(),
+        });
+        this.errorCode = null;
+        const next = this.current(started.key);
+        if (changedSince && next) {
+          // We kept working after that upload: ours is simply the newer state.
+          await this.push(next, secrets, remoteVersion, attempt);
+        } else {
+          this.setStatus('synced');
+        }
+        return;
+      }
+      // Another device built on our upload. If nothing changed here since, we only receive.
+      if (!changedSince) hasLocalChanges = false;
+    }
+
+    if (!hasLocalChanges) {
       await this.replaceLocal(payload.backup, 'this_device');
       const after = this.current(started.key);
       if (!after) return;
-      this.write({ ...after, lastVersion: remoteVersion, dirty: null, lastSyncAt: this.now().toISOString() });
+      this.write({
+        ...after,
+        lastVersion: remoteVersion,
+        head: remoteLine,
+        attempts: [],
+        dirty: null,
+        lastSyncAt: this.now().toISOString(),
+      });
       this.errorCode = null;
       this.notice = 'received';
       this.setStatus('synced');
@@ -678,14 +775,26 @@ export class SyncEngine {
     leaving = false
   ): Promise<void> {
     if (!(await isDatabaseSetUp(this.db))) throw new SyncError('NOTHING_TO_SEND');
-    const dirtyAtStart = state.dirty;
+    // Make the stored dirty mark current, then remember which mark this upload carries.
+    if (this.writtenGeneration !== this.generation) this.writeDirty();
+    const before = this.current(state.key);
+    if (!before) return;
+    const dirtyAtStart = before.dirty;
     const generation = this.generation;
+    this.tokenCaptured = true;
+    const id = newSnapshotId();
+    // Recorded BEFORE sending: if the answer never arrives, the next cycle can still
+    // recognise this upload on the server instead of mistaking it for another device's.
+    this.write({
+      ...before,
+      attempts: [{ id, dirty: dirtyAtStart }, ...before.attempts].slice(0, MAX_ATTEMPTS),
+    });
     let version: string;
     try {
-      version = await this.upload(secrets, ifVersion, leaving);
+      version = await this.upload(secrets, ifVersion, id, before.head, leaving);
     } catch (err) {
       if (err instanceof VersionMismatch && attempt < 1) {
-        // Someone wrote between our check and our upload: look again (this ends in a conflict).
+        // Someone wrote between our check and our upload: look again.
         const fresh = this.read();
         if (fresh) await this.cycle(fresh, attempt + 1);
         return;
@@ -698,6 +807,9 @@ export class SyncEngine {
     this.write({
       ...current,
       lastVersion: version,
+      head: [id, ...before.head].slice(0, MAX_HEAD_IDS),
+      // The server moved to this version, so no earlier upload of ours can land any more.
+      attempts: [],
       dirty: changedMeanwhile ? current.dirty ?? 'changed-during-upload' : null,
       lastSyncAt: this.now().toISOString(),
     });
@@ -710,12 +822,20 @@ export class SyncEngine {
     }
   }
 
-  private async upload(secrets: SyncSecrets, ifVersion: string, leaving = false): Promise<string> {
+  private async upload(
+    secrets: SyncSecrets,
+    ifVersion: string,
+    id: string,
+    ancestors: string[],
+    leaving = false
+  ): Promise<string> {
     const epoch = this.epoch;
     const savedAt = this.now();
     const payload: SyncPayload = {
       format: 'keroo-sync',
       version: 1,
+      id,
+      ancestors: ancestors.slice(0, MAX_HEAD_IDS - 1),
       savedAt: savedAt.toISOString(),
       deviceKind: this.deviceKind,
       backup: await exportBackup(this.db, savedAt),
@@ -755,7 +875,14 @@ export class SyncEngine {
           await this.replaceLocal(conflict.payload.backup, 'this_device');
           const current = this.current(state.key);
           if (!current) return;
-          this.write({ ...current, lastVersion: conflict.version, dirty: null, lastSyncAt: this.now().toISOString() });
+          this.write({
+            ...current,
+            lastVersion: conflict.version,
+            head: lineOf(conflict.payload),
+            attempts: [],
+            dirty: null,
+            lastSyncAt: this.now().toISOString(),
+          });
           this.pendingConflict = null;
           this.notice = 'received';
           this.setStatus('synced');
@@ -764,8 +891,14 @@ export class SyncEngine {
         await this.saveSafety(conflict.payload.backup, 'other_device');
         this.pendingConflict = null;
         const secrets = await this.secretsFor(state.key);
+        const current = this.current(state.key);
+        if (!current) return;
+        // The choice is recorded first: this device now counts the copy it saw as known
+        // and its own data as the next step after it. If the upload fails (no connection),
+        // the next cycle simply sends it, without asking the same question again.
+        this.write({ ...current, lastVersion: conflict.version, head: lineOf(conflict.payload) });
         // Replace exactly the copy the person saw; if it changed again, this asks again.
-        await this.push(state, secrets, conflict.version, 0);
+        await this.push(current, secrets, conflict.version, 0);
       } catch (err) {
         this.fail(err);
       }
