@@ -1,0 +1,306 @@
+/**
+ * Creating, correcting and removing whole records.
+ *
+ * A ledger row is often one part of something larger (an installment plan, a paid bill, a
+ * savings goal movement). Every function here changes all the parts in one IndexedDB
+ * transaction, so balances, due dates and goals never drift apart.
+ */
+import type { KerooDatabase } from './index';
+import type {
+  Account,
+  Cents,
+  ISODate,
+  PaymentMethod,
+  RecurringBill,
+  SupportedCurrency,
+  Transaction,
+} from '../types';
+import { createInstallmentPlan, addMonths, formatISODate, parseISODate } from '../core/installments';
+import { addDaysToISODate, getCadenceMonthDelta } from '../core/subscriptions';
+import { LedgerError, deleteTransaction, isPlainTransaction, updateTransaction } from './ledger';
+
+export interface ExpenseInput {
+  amountCents: Cents;
+  date: ISODate;
+  categoryId: string | null;
+  payee: string;
+  notes: string;
+  method: PaymentMethod;
+  /** Account or card to use; when missing, a fitting one is picked or created. */
+  accountId?: string;
+  /** 1 to 24; above 1 only for credit. */
+  installments: number;
+  /** Needed for installments on a card that has no statement cycle yet. */
+  cycle?: { closingDay: number; dueDay: number };
+}
+
+export interface ExpenseDefaults {
+  currency: SupportedCurrency;
+  names: Record<'cash' | 'bank' | 'card', string>;
+}
+
+export const accountKindFor = (method: PaymentMethod): 'cash' | 'bank' | 'card' =>
+  method === 'cash' ? 'cash' : method === 'credit' ? 'card' : 'bank';
+
+export function accountFitsMethod(account: Account, method: PaymentMethod): boolean {
+  if (account.isArchived) return false;
+  const kind = accountKindFor(method);
+  if (kind === 'card') return account.type === 'credit_card';
+  if (kind === 'cash') return account.type === 'cash';
+  return account.type === 'checking' || account.type === 'savings';
+}
+
+async function shift(db: KerooDatabase, accountId: string, deltaCents: Cents): Promise<void> {
+  const account = await db.accounts.get(accountId);
+  if (!account) return;
+  await db.accounts.update(accountId, {
+    currentBalanceCents: account.currentBalanceCents + deltaCents,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+async function resolveAccount(
+  db: KerooDatabase,
+  input: ExpenseInput,
+  defaults: ExpenseDefaults
+): Promise<Account> {
+  const all = await db.accounts.toArray();
+  const found = input.accountId
+    ? all.find((a) => a.id === input.accountId)
+    : all.find((a) => accountFitsMethod(a, input.method));
+  if (found) return found;
+
+  const kind = accountKindFor(input.method);
+  const nowIso = new Date().toISOString();
+  const account: Account = {
+    id: crypto.randomUUID(),
+    name: defaults.names[kind],
+    type: kind === 'card' ? 'credit_card' : kind === 'cash' ? 'cash' : 'checking',
+    currency: defaults.currency,
+    initialBalanceCents: 0,
+    currentBalanceCents: 0,
+    isArchived: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  await db.accounts.add(account);
+  return account;
+}
+
+export async function addExpense(
+  db: KerooDatabase,
+  input: ExpenseInput,
+  defaults: ExpenseDefaults,
+  keep: { planId?: string } = {}
+): Promise<Transaction> {
+  return db.transaction('rw', [db.accounts, db.transactions, db.installment_plans], async () => {
+    const account = await resolveAccount(db, input, defaults);
+    const nowIso = new Date().toISOString();
+    const row: Transaction = {
+      id: crypto.randomUUID(),
+      accountId: account.id,
+      date: input.date,
+      amountCents: input.amountCents,
+      type: 'expense',
+      categoryId: input.categoryId,
+      payee: input.payee.trim(),
+      notes: input.notes.trim(),
+      paymentMethod: input.method,
+      status: 'cleared',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    let debit = input.amountCents;
+
+    if (input.method === 'credit' && input.installments > 1) {
+      const closingDay = account.closingDay ?? input.cycle?.closingDay;
+      const dueDay = account.dueDay ?? input.cycle?.dueDay;
+      if (!closingDay || !dueDay) throw new LedgerError('CARD_CYCLE_MISSING');
+      if (!account.closingDay || !account.dueDay) {
+        await db.accounts.update(account.id, { closingDay, dueDay, updatedAt: nowIso });
+      }
+      const plan = createInstallmentPlan({
+        id: keep.planId,
+        accountId: account.id,
+        description: row.payee,
+        principalCents: input.amountCents,
+        totalInstallments: input.installments,
+        purchaseDate: input.date,
+        closingDay,
+        dueDay,
+      });
+      await db.installment_plans.add({ ...plan, categoryId: input.categoryId });
+      row.type = 'cc_installment';
+      row.amountCents = plan.installments[0].amountCents;
+      row.installmentPlanId = plan.id;
+      row.installmentIndex = 1;
+      row.totalInstallments = input.installments;
+      debit = plan.totalAmountCents;
+    }
+
+    await db.transactions.add(row);
+    await shift(db, account.id, -debit);
+    return row;
+  });
+}
+
+async function removePlan(db: KerooDatabase, planId: string): Promise<void> {
+  const plan = await db.installment_plans.get(planId);
+  if (plan) await shift(db, plan.accountId, plan.totalAmountCents);
+  await db.transactions.where('installmentPlanId').equals(planId).delete();
+  await db.installment_plans.delete(planId);
+}
+
+/** The due date one cycle before `due`, keeping the bill's anchor day. */
+function previousDueDate(bill: RecurringBill): ISODate {
+  if (bill.cadence === 'weekly') return addDaysToISODate(bill.nextDueDate, -7);
+  if (bill.cadence === 'biweekly') return addDaysToISODate(bill.nextDueDate, -14);
+  const { year, month } = parseISODate(bill.nextDueDate);
+  const back = addMonths(year, month, -getCadenceMonthDelta(bill.cadence));
+  return formatISODate(back.year, back.month, bill.anchorDay);
+}
+
+async function shiftEnvelope(db: KerooDatabase, envelopeId: string | undefined, spentDelta: Cents) {
+  const envelope = envelopeId ? await db.monthly_envelopes.get(envelopeId) : undefined;
+  if (!envelope) return;
+  await db.monthly_envelopes.update(envelope.id, {
+    activityCents: envelope.activityCents + spentDelta,
+    availableCents: envelope.availableCents - spentDelta,
+  });
+}
+
+/** Takes a payment back: money returns and, for the latest payment, the bill is due again. */
+async function undoBillPayment(db: KerooDatabase, row: Transaction): Promise<void> {
+  const bill = row.subscriptionId ? await db.recurring_bills.get(row.subscriptionId) : undefined;
+  if (bill) {
+    const others = (await db.transactions.where('subscriptionId').equals(bill.id).toArray()).filter(
+      (t) => t.id !== row.id
+    );
+    if (!others.some((t) => t.createdAt > row.createdAt)) {
+      const last = others.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).pop();
+      await db.recurring_bills.put({
+        ...bill,
+        nextDueDate: row.billDueDate ?? previousDueDate(bill),
+        lastPaymentDate: last?.date,
+        paymentStatus: 'UPCOMING_SAFE',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+  await shiftEnvelope(db, row.envelopeId, -row.amountCents);
+  await shift(db, row.accountId, row.amountCents);
+  await db.transactions.delete(row.id);
+}
+
+async function undoGoalMovement(db: KerooDatabase, row: Transaction): Promise<void> {
+  const goal = await db.piggy_banks.get(row.piggyBankId!);
+  const deposit = row.transferDirection === 'out';
+  if (goal) {
+    const savedCents = goal.savedCents + (deposit ? -row.amountCents : row.amountCents);
+    if (savedCents < 0) throw new LedgerError('GOAL_WOULD_GO_NEGATIVE');
+    await db.piggy_banks.update(goal.id, { savedCents, updatedAt: new Date().toISOString() });
+  }
+  await shift(db, row.accountId, deposit ? row.amountCents : -row.amountCents);
+  await db.transactions.delete(row.id);
+}
+
+/** False only for old goal movements, which do not say which goal they belong to. */
+export function canRemoveEntry(row: Transaction): boolean {
+  return row.type !== 'transfer' || !!row.piggyBankId || !!row.transferTransactionId;
+}
+
+export async function removeEntry(db: KerooDatabase, transactionId: string): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    const row = await db.transactions.get(transactionId);
+    if (!row) throw new LedgerError('TX_NOT_FOUND');
+    if (row.installmentPlanId) return removePlan(db, row.installmentPlanId);
+    if (row.subscriptionId) return undoBillPayment(db, row);
+    if (row.piggyBankId) return undoGoalMovement(db, row);
+    if (row.type === 'transfer') return deleteTransaction(db, row.id);
+    // Plain rows, and legacy rows with nothing else attached.
+    await shift(db, row.accountId, row.type === 'income' ? -row.amountCents : row.amountCents);
+    await db.transactions.delete(row.id);
+  });
+}
+
+/** Rewrites an expense of any shape: plain, installment purchase or bill payment. */
+export async function updateExpense(
+  db: KerooDatabase,
+  transactionId: string,
+  input: ExpenseInput,
+  defaults: ExpenseDefaults
+): Promise<void> {
+  await db.transaction('rw', db.tables, async () => {
+    const row = await db.transactions.get(transactionId);
+    if (!row) throw new LedgerError('TX_NOT_FOUND');
+    const becomesPlan = input.method === 'credit' && input.installments > 1;
+
+    if (row.subscriptionId) {
+      // Stays a payment of its bill; only the row, the balance and the budget move.
+      const account = await resolveAccount(db, input, defaults);
+      await shift(db, row.accountId, row.amountCents);
+      await shift(db, account.id, -input.amountCents);
+      await shiftEnvelope(db, row.envelopeId, input.amountCents - row.amountCents);
+      await db.transactions.put({
+        ...row,
+        accountId: account.id,
+        date: input.date,
+        amountCents: input.amountCents,
+        categoryId: input.categoryId,
+        payee: input.payee.trim(),
+        notes: input.notes.trim(),
+        paymentMethod: input.method,
+        updatedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (isPlainTransaction(row) && !becomesPlan) {
+      const account = await resolveAccount(db, input, defaults);
+      const updated = await updateTransaction(db, row.id, {
+        accountId: account.id,
+        date: input.date,
+        amountCents: input.amountCents,
+        type: 'expense',
+        categoryId: input.categoryId,
+        payee: input.payee,
+        notes: input.notes,
+      });
+      await db.transactions.put({ ...updated, paymentMethod: input.method });
+      return;
+    }
+
+    const plan = row.installmentPlanId ? await db.installment_plans.get(row.installmentPlanId) : undefined;
+    // This form has no interest fields, so rebuilding such a plan would silently drop them.
+    if (plan && plan.interestType !== 'none') throw new LedgerError('PLAN_HAS_INTEREST');
+
+    await removeEntry(db, row.id);
+    await addExpense(db, input, defaults, { planId: row.installmentPlanId });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Accounts, cards, contacts, goals
+// ---------------------------------------------------------------------------
+
+/** Deletes an unused account; one with history is only hidden, so old entries keep a name. */
+export async function removeAccount(db: KerooDatabase, id: string): Promise<void> {
+  await db.transaction('rw', [db.accounts, db.transactions, db.installment_plans, db.recurring_bills], async () => {
+    const used =
+      (await db.transactions.where('accountId').equals(id).count()) +
+      (await db.installment_plans.where('accountId').equals(id).count()) +
+      (await db.recurring_bills.where('paymentAccountId').equals(id).count());
+    if (used) await db.accounts.update(id, { isArchived: true, updatedAt: new Date().toISOString() });
+    else await db.accounts.delete(id);
+  });
+}
+
+export async function removeContact(db: KerooDatabase, id: string): Promise<void> {
+  await db.transaction('rw', [db.split_parties, db.split_expenses, db.split_settlements], async () => {
+    const used =
+      (await db.split_expenses.filter((e) => e.shares.some((s) => s.partyId === id)).count()) +
+      (await db.split_settlements.filter((s) => s.fromPartyId === id || s.toPartyId === id).count());
+    if (used) await db.split_parties.update(id, { isArchived: true });
+    else await db.split_parties.delete(id);
+  });
+}

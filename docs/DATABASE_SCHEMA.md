@@ -571,3 +571,15 @@ Record IDs, amounts, and dates are identical in both languages; only display nam
    - Nickname: the onboarding pet nickname (default `Keroo`).
    - Mood: `alert`, because the Spotify bill is due in 2 days.
    - Mood reason: "Spotify Family is due in 2 days! Check your bill radar." (pt-BR: "Spotify Family vence em 2 dias! Confira o radar de contas.").
+
+## Optional fields added without a schema version bump
+
+None of these is indexed, so existing databases and `keroo-backup` v1 files stay valid.
+
+| Table | Field | Purpose |
+|---|---|---|
+| `user_settings` | `monthlyLimitCents` | Spending limit for any month; 0 or missing means none |
+| `installment_plans` | `categoryId` | Category of the purchase |
+| `transactions` | `paymentMethod` | `pix`, `debit`, `cash` or `credit` |
+| `transactions` | `billDueDate`, `envelopeId` | What a bill payment settled, so it can be taken back |
+| `transactions` | `piggyBankId` | Goal a savings movement belongs to |

@@ -48,21 +48,14 @@ describe('Keroo Application Views Suite', () => {
     return render(<I18nProvider initialLanguage="pt-BR">{ui}</I18nProvider>);
   };
 
-  it('renders DashboardView with live Keroo mascot, KPIs, and bills radar', async () => {
+  it('renders the home screen: month total, bills coming due, categories and latest expenses', async () => {
     renderWithI18n(<DashboardView currency="BRL" />);
 
-    // Check Mascot presence
-    expect(await screen.findByTestId('keroo-mascot-container')).toBeInTheDocument();
-
-    // Check KPI titles
-    expect(screen.getByText(/Patrimônio Líquido/i)).toBeInTheDocument();
-    expect(screen.getByText(/Receitas do Mês/i)).toBeInTheDocument();
-    expect(screen.getByText(/Despesas do Mês/i)).toBeInTheDocument();
-    expect(screen.getByText(/Saldo Líquido Imediato/i)).toBeInTheDocument();
-
-    // Check Radar & Recent transactions cards
-    expect(screen.getByText(/Radar de Boletos & Contas/i)).toBeInTheDocument();
-    expect(screen.getByText(/Últimas Transações/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('month-summary')).toBeInTheDocument();
+    expect(screen.getByText('Vence nos próximos dias')).toBeInTheDocument();
+    expect(screen.getByText('Com o quê')).toBeInTheDocument();
+    // Balances and net worth are not part of the home screen
+    expect(screen.queryByText(/Patrimônio/i)).toBeNull();
   });
 
   it('regression: bills radar lists only active bills overdue or due within 3 days, overdue first', async () => {
@@ -91,10 +84,10 @@ describe('Keroo Application Views Suite', () => {
     expect(iOver).toBeLessThan(iToday);
     expect(iToday).toBeLessThan(iSoon);
 
-    expect(within(radar).getByText('Atrasado')).toBeInTheDocument();
-    expect(within(radar).getByText('Vence Hoje')).toBeInTheDocument();
-    expect(within(radar).getByText('Vence Breve')).toBeInTheDocument();
-    // Localized cadence label, never the raw enum
+    expect(within(radar).getByText(/^Atrasada/)).toBeInTheDocument();
+    expect(within(radar).getByText(/^Vence hoje/)).toBeInTheDocument();
+    expect(within(radar).getByText(/^Vence em 2 dias/)).toBeInTheDocument();
+    // Never the raw enum
     expect(within(radar).queryByText(/monthly/)).toBeNull();
   });
 

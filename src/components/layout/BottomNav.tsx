@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Wallet,
+  Receipt,
   Plus,
   CalendarClock,
   Settings,
@@ -31,6 +32,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   // Views reachable only through the "Mais" sheet on phones.
   const moreItems: { id: ViewId; labelKey: string; icon: React.ReactNode }[] = [
+    { id: 'accounts', labelKey: 'nav.accounts', icon: <Wallet className="w-5 h-5 shrink-0" /> },
     { id: 'credit_cards', labelKey: 'nav.credit_cards', icon: <CreditCard className="w-5 h-5 shrink-0" /> },
     { id: 'piggy_banks', labelKey: 'nav.piggy_banks', icon: <PiggyBank className="w-5 h-5 shrink-0" /> },
     { id: 'split', labelKey: 'nav.split', icon: <Users className="w-5 h-5 shrink-0" /> },
@@ -111,19 +113,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <span className="truncate">{t('nav.dashboard')}</span>
       </button>
 
-      {/* 2. Accounts Tab */}
+      {/* 2. Expenses Tab */}
       <button
         type="button"
-        onClick={() => onNavigate('accounts')}
+        onClick={() => onNavigate('expenses')}
         className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
-          activeView === 'accounts'
+          activeView === 'expenses'
             ? 'text-brand'
             : 'text-text-secondary hover:text-text-primary'
         }`}
-        title={t('nav.accounts')}
+        title={t('nav.expenses')}
       >
-        <Wallet className="w-5 h-5 shrink-0" />
-        <span className="truncate">{t('nav.accounts')}</span>
+        <Receipt className="w-5 h-5 shrink-0" />
+        <span className="truncate">{t('nav.expenses')}</span>
       </button>
 
       {/* 3. Center Quick Add Button */}
@@ -148,10 +150,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             ? 'text-brand'
             : 'text-text-secondary hover:text-text-primary'
         }`}
-        title={t('nav.subscriptions')}
+        title={t('nav.due')}
       >
         <CalendarClock className="w-5 h-5 shrink-0" />
-        <span className="truncate">{t('nav.subscriptions')}</span>
+        <span className="truncate">{t('nav.due')}</span>
       </button>
 
       {/* 5. More Tab: Cartões, Cofrinhos, Divisão, Configurações */}

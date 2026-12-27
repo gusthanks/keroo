@@ -531,6 +531,7 @@ export async function handleBillPaymentAction(
     notes: paymentNote,
     status: 'cleared' as const,
     subscriptionId: bill.id,
+    billDueDate: bill.nextDueDate,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -549,7 +550,10 @@ export async function handleBillPaymentAction(
         }
 
         await db.recurring_bills.put(updatedBill);
-        await db.transactions.add(paymentTransaction);
+        const bookedEnvelopeId = bill.categoryId
+          ? `${bill.categoryId}_${paymentDate.slice(0, 7)}`
+          : undefined;
+        await db.transactions.add({ ...paymentTransaction, envelopeId: bookedEnvelopeId });
 
         await db.accounts.update(paymentAccountId, {
           currentBalanceCents: account.currentBalanceCents - amountCents,

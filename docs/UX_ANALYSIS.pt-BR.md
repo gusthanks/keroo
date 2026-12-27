@@ -25,59 +25,30 @@ Um app de uso diário que não substitui o banco e não pede que você mantenha 
 
 O idioma da página (`lang`) já é ajustado quando o app abre; só o HTML inicial declara `en`, que é o idioma padrão do projeto.
 
-### Dependem da sua aprovação
+## Implementado depois da análise
 
-**Os números ainda não respondem às três perguntas**
+Com as respostas recomendadas, que podem ser revistas:
 
-- Só a 1ª parcela de uma compra vira lançamento. Nos meses seguintes, os gastos do mês deixam as parcelas de fora.
-- Compras parceladas não têm categoria, então somem do "com o quê".
-- Não existe tela para definir um orçamento. A "Meta" do painel só aparece com os dados de demonstração.
+1. Compra parcelada conta uma parcela por mês, a partir do mês da compra.
+2. Crédito à vista conta na data da compra.
+3. "Resta" desconta o que ainda vence no mês.
+4. Receitas saíram do fluxo principal. Continuam disponíveis em Contas.
 
-**A tela inicial mostra pouco**
+- Tela inicial nova, tela de lançar com teclado próprio, aba "Gastos" e barra Início, Gastos, +, A vencer, Mais.
+- Limite mensal definido na tela inicial.
+- Editar e apagar parcelas, boletos pagos, divisões, contas, cartões, cofrinhos e contatos. Boletos cadastrados também podem ser editados.
+- No celular, o sapo fica pequeno no cabeçalho. O sapo que anda pela tela aparece só em telas largas.
+- Saldos deixaram de aparecer em Contas.
 
-- O cartão do sapo ocupa cerca de metade da tela antes do primeiro número, e um segundo sapo flutua por cima.
-- Patrimônio líquido e saldo em conta ocupam destaque e exigem saldos em dia.
-- A tabela de últimos lançamentos corta a coluna de valor.
-- "Tudo sob controle" com R$ 0,00 não diz por onde começar.
+Saíram da tela inicial: patrimônio, saldo, receitas, os conselhos do sapo e o "Editar valor" do aviso de boleto (o valor agora se edita em "A vencer").
 
-**Lançar um gasto é trabalhoso**
+## Limites conhecidos
 
-- A descrição é obrigatória e vem antes do valor.
-- Conta e categoria são listas suspensas do sistema.
-
-**Sinais de interface genérica**
-
-- Emojis em avisos, botões e no humor do sapo.
-- Texto técnico: "dia-âncora", "livro-caixa", "Análises determinísticas locais", "100% local-first".
-- Rótulos em caixa alta espaçada, números em fonte monoespaçada e muitos cartões iguais.
-- Título repetido (cabeçalho e título da página) em todas as telas.
-- "Assinaturas & Boletos" é longo demais para a barra e tira o botão + do centro.
-
-## Proposta
-
-A prévia interativa da tela inicial e da tela de lançar gasto está em <https://claude.ai/artifact/L3MqhcLLuADwcEkthsq93P>.
-
-- **Início:** o mês no topo, "Resta em dezembro" como número principal, valor por dia, uma barra com gasto, a vencer e limite, depois vencimentos, categorias, parcelas futuras e últimos gastos.
-- **Lançar:** teclado próprio para o valor, categorias em botões, Pix, Débito, Dinheiro ou Crédito, e parcelas de 1 a 24.
-- **Barra:** Início, Gastos, +, A vencer, Mais. Cofrinhos e Dividir ficam em "Mais".
-- **Visual:** neutros, um só tom de destaque, sem emoji, sapo pequeno no cabeçalho.
-
-### Dados
-
-Não precisa de nova versão do banco (Dexie), porque os campos novos são opcionais e sem índice:
-
-- `user_settings.monthlyLimitCents` para o limite mensal, com validação de centavos inteiros.
-- `installment_plans.categoryId` para a categoria da compra parcelada.
-- As contas atuais passam a aparecer como formas de pagamento. Os saldos continuam gravados, mas fora da tela, e a mudança pode ser desfeita.
-
-O formato de backup continua o mesmo e backups antigos restauram. A sincronização deve ser testada de novo depois dessas mudanças.
-
-## Perguntas em aberto
-
-1. Numa compra parcelada, o mês conta só a parcela (recomendado) ou o valor total?
-2. Crédito à vista conta na data da compra (recomendado) ou no mês da fatura?
-3. "Resta" já desconta o que ainda vence no mês? Recomendado: sim.
-4. Receitas saem do fluxo principal? Recomendado: sim.
+- Movimentos de cofrinho feitos antes desta versão não guardam qual é o cofrinho e não podem ser apagados.
+- Compras com juros só podem ser apagadas e lançadas de novo.
+- Contas, Cartões, A vencer, Cofrinhos e Dividir mantêm o visual anterior.
+- A sincronização não foi testada com os campos novos entre dois aparelhos reais.
+- Nada foi testado num iPhone real.
 
 ## Outros pontos da revisão final
 

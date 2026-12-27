@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard,
+  Receipt,
   Wallet,
   CreditCard,
   CalendarClock,
@@ -20,6 +21,7 @@ import type { SupportedLocale, SupportedTheme } from '../../types';
 
 export type ViewId =
   | 'dashboard'
+  | 'expenses'
   | 'accounts'
   | 'credit_cards'
   | 'subscriptions'
@@ -57,6 +59,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'dashboard',
       labelKey: 'nav.dashboard',
       icon: <LayoutDashboard className="w-5 h-5 shrink-0" />,
+    },
+    {
+      id: 'expenses',
+      labelKey: 'nav.expenses',
+      icon: <Receipt className="w-5 h-5 shrink-0" />,
     },
     {
       id: 'accounts',

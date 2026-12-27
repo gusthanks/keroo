@@ -96,13 +96,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
       {/* 4. Roaming Mascot Companion Overlay Layer */}
       {roamingPetEnabled && (
-        <RoamingCompanion
-          mood={mood}
-          enabled={roamingPetEnabled}
-          currency={currency}
-          locale={language}
-          {...roamingProps}
-        />
+        <div className="hidden md:block">
+          <RoamingCompanion
+            mood={mood}
+            enabled={roamingPetEnabled}
+            currency={currency}
+            locale={language}
+            {...roamingProps}
+          />
+        </div>
       )}
     </div>
   );

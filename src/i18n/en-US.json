@@ -5,8 +5,8 @@
     "tagline": "Simple, local-first, stress-free finance.",
     "subtitles": {
       "accounts": "Transaction ledger, balances and statement import",
-      "credit_cards": "Statement tracking and 6 to 24 month installment projections",
-      "subscriptions": "Recurring due dates with anchor-day preservation",
+      "credit_cards": "Cards and installments",
+      "subscriptions": "Bills and subscriptions coming due",
       "piggy_banks": "Savings with visual goals and Keroo celebrations",
       "split": "Fair bilateral ledger of shared expenses",
       "settings": "Currency, theme, mascot and 100% local-first privacy"
@@ -56,7 +56,7 @@
     "amount_with_symbol": "Amount ({symbol})"
   },
   "onboarding": {
-    "wizard_title": "Welcome to Keroo! 🐸",
+    "wizard_title": "Welcome to Keroo!",
     "wizard_subtitle": "Set up your financial workspace in under 1 minute.",
     "step1_title": "Select Language",
     "step1_desc": "You can change your language anytime in settings.",
@@ -77,11 +77,11 @@
     "mode_clean_desc": "Essential categories created with zero balances. Ready for your real finances.",
     "mode_demo": "Load Demo Data",
     "mode_demo_desc": "Sample checking accounts, credit card installments, bills, and piggy banks to test everything.",
-    "get_started": "Launch My Financial Journey 🚀",
+    "get_started": "Launch My Financial Journey",
     "pet_promise": "\"{name}\" will be by your side reminding you of your bills and celebrating your savings!"
   },
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "Home",
     "accounts": "Accounts",
     "credit_cards": "Cards & Installments",
     "subscriptions": "Subscriptions & Bills",
@@ -89,14 +89,16 @@
     "split": "Split & IOUs",
     "settings": "Settings",
     "more": "More",
-    "close_menu": "Close menu"
+    "close_menu": "Close menu",
+    "expenses": "Expenses",
+    "due": "Due"
   },
   "pet": {
-    "mood_thriving": "Thriving ✌️",
-    "mood_calm": "Calm ☕",
-    "mood_alert": "Alert ❓",
+    "mood_thriving": "Thriving",
+    "mood_calm": "Calm",
+    "mood_alert": "Alert",
     "mood_sweating": "Let's get organized",
-    "mood_sleepy": "Sleepy 💤",
+    "mood_sleepy": "Sleepy",
     "coin_action": "Your finance companion",
     "roaming_aria": "Keroo floating companion mascot",
     "drag_me": "Drag me!",
@@ -241,11 +243,12 @@
       "INVALID_DATE": "Invalid date.",
       "SAME_ACCOUNT": "Choose two different accounts.",
       "GENERIC": "Could not save. Nothing was changed."
-    }
+    },
+    "limit_field": "Credit limit"
   },
   "credit_cards": {
     "title": "Credit Cards & Installments",
-    "subtitle": "Track statements, limits, and multi-month installment commitments",
+    "subtitle": "Cards and installments",
     "new_plan": "New Installment Plan (1x-24x)",
     "used_limit": "Used Credit Limit",
     "timeline_title": "Future Installments Timeline",
@@ -295,7 +298,7 @@
   },
   "subscriptions": {
     "title": "Subscriptions & Recurring Bills",
-    "subtitle": "Anchor-day preservation across short months and due date reminders",
+    "subtitle": "Bills and subscriptions coming due",
     "annual_impact": "Total Annualized Commitment",
     "monthly_equiv": "Average Monthly Equivalent",
     "new_subscription": "New Subscription / Bill",
@@ -361,7 +364,7 @@
     "create_first": "Create First Piggy Bank",
     "lucky_coin": "+ Lucky Coin!",
     "target_date": "Goal: {date}",
-    "completed": "Completed 🎉",
+    "completed": "Completed",
     "of_target": "of {amount}",
     "suggested_pace": "Suggested pace:",
     "per_month": "{amount} / month",
@@ -373,7 +376,7 @@
     "withdraw_amount_label": "Amount to Withdraw (R$)",
     "take_from_account": "Take from Account",
     "put_in_account": "Deposit into Account",
-    "confirm_deposit": "Confirm Deposit 🟡",
+    "confirm_deposit": "Confirm Deposit",
     "confirm_withdraw": "Confirm Withdrawal",
     "create_title": "New Savings Piggy Bank",
     "create_subtitle": "Set your financial goal and deadline",
@@ -607,14 +610,6 @@
     "select": "Select",
     "items": "items"
   },
-  "quick_add": {
-    "need_account": "You need an account before you can save a transaction.",
-    "create_account": "Create an account",
-    "title": "Quick New Transaction",
-    "subtitle": "Add an entry straight to the ledger",
-    "payee_placeholder": "e.g. Lunch, Bakery, Uber, Salary...",
-    "amount_label": "Amount"
-  },
   "lock": {
     "title": "Keroo is locked",
     "subtitle": "Type your password to see your finances.",
@@ -747,5 +742,82 @@
       "message_named": "You're owed {amount} from shared expenses ({names}). Maybe time for a friendly nudge?",
       "message": "You're owed {amount} from shared expenses. Maybe time for a friendly nudge?"
     }
+  },
+  "manage": {
+    "save": "Save",
+    "delete": "Delete",
+    "confirm_delete": "Tap again to delete",
+    "edit": "Edit {name}",
+    "name": "Name",
+    "keeps_history": "Entries already recorded stay in the history.",
+    "err_name": "Type a name.",
+    "err_value": "Check the values.",
+    "next_due": "Next due date"
+  },
+  "home": {
+    "previous_month": "Previous month",
+    "next_month": "Next month",
+    "spent_in": "Spent in {month}",
+    "left_in": "Left in {month}",
+    "over_in": "Over the limit in {month}",
+    "per_day": "{amount} a day until the month ends",
+    "spent": "Spent",
+    "still_due": "Still due",
+    "limit": "Monthly limit",
+    "limit_of": "Limit {amount}",
+    "set_limit": "Set a limit",
+    "limit_title": "Monthly spending limit",
+    "due_title": "Due in the next days",
+    "due_none": "No bills waiting.",
+    "due_later": "Nothing in the next 3 days.",
+    "overdue": "Overdue",
+    "due_today": "Due today",
+    "due_in": "Due in {count} days",
+    "paid_button": "Paid",
+    "err_no_account": "Record one expense first, so there is a payment method.",
+    "by_category": "On what",
+    "no_entries": "Nothing recorded this month.",
+    "first_expense": "Add an expense",
+    "committed_title": "Already promised to installments",
+    "latest": "Latest expenses",
+    "see_all": "See all"
+  },
+  "sheet": {
+    "title": "New expense",
+    "edit_title": "Fix entry",
+    "amount": "Amount",
+    "paid_with": "Paid with",
+    "method": {
+      "pix": "Pix",
+      "debit": "Debit",
+      "cash": "Cash",
+      "credit": "Credit"
+    },
+    "which_card": "Which card",
+    "which_account": "Which account",
+    "bank_name": "Account",
+    "card_name": "Card",
+    "parcels": "{count}x",
+    "parcel_each": "{amount} each",
+    "parcel_first": "1st {first}, then {rest}",
+    "parcel_less": "One installment less",
+    "parcel_more": "One installment more",
+    "card_closing": "Statement closes on day",
+    "card_due": "Due on day",
+    "description": "Description (optional)",
+    "erase": "Erase last digit",
+    "more": "More",
+    "fewer": "Fewer",
+    "save": "Save {amount}",
+    "delete": "Delete entry",
+    "delete_plan_hint": "This removes every installment of the purchase.",
+    "default_payee": "Expense",
+    "err_amount": "Type an amount.",
+    "err_parcels": "The amount is too small for that many installments.",
+    "err_cycle": "Fill in the card closing and due days.",
+    "err_save": "Could not save. Try again.",
+    "err_goal": "The goal no longer holds that much.",
+    "description_placeholder": "Description",
+    "err_interest": "This purchase has interest. Delete it and add it again."
   }
 }

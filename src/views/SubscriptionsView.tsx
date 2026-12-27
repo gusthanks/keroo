@@ -31,7 +31,9 @@ import {
   Repeat,
   Calendar,
   Trash2,
+  Pencil,
 } from 'lucide-react';
+import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface SubscriptionsViewProps {
   currency?: SupportedCurrency;
@@ -43,7 +45,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
 
   // Queries
   const bills = useLiveQuery(() => db.recurring_bills.toArray(), [], []);
-  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.isArchived).toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
 
   // Modal State
@@ -55,6 +57,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
   const [categoryId, setCategoryId] = useState('');
   const [accountId, setAccountId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [managed, setManaged] = useState<RecurringBill | null>(null);
   const [confirmDeleteBillId, setConfirmDeleteBillId] = useState<string | null>(null);
 
   // In-flight Pay/Snooze guard + inline action error
@@ -110,6 +113,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
         notes: t('dashboard.bill_payment_note', { name: bill.name }),
         status: 'cleared',
         subscriptionId: bill.id,
+        billDueDate: bill.nextDueDate,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
@@ -347,6 +351,17 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                         <h4 className="text-sm font-semibold text-text-primary truncate">
                           {bill.name}
                         </h4>
+<button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setManaged(findOriginalBill(bill.id) ?? null);
+                    }}
+                    aria-label={t('manage.edit', { name: bill.name })}
+                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                  </button>
                         <Badge variant={statusVariant} size="sm">
                           {t(`subscriptions.status.${statusKey.toLowerCase()}`)}
                         </Badge>
@@ -528,6 +543,29 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
           </div>
         </form>
       </Modal>
+
+      {managed && (
+        <EditDialog
+          title={t('manage.edit', { name: managed.name })}
+          fields={[
+            { key: 'name', label: t('manage.name'), value: managed.name },
+            { key: 'amount', label: t('common.value'), type: 'money', value: centsToText(managed.amountCents, language) },
+            { key: 'due', label: t('manage.next_due'), type: 'date', value: managed.nextDueDate },
+          ]}
+          onClose={() => setManaged(null)}
+          onSave={async (v) => {
+            const amountCents = parseCurrencyToCents(v.amount, { locale: language, currency });
+            if (!v.name.trim() || amountCents <= 0 || !v.due) return t('manage.err_value');
+            await db.recurring_bills.update(managed.id, {
+              name: v.name.trim(),
+              amountCents,
+              nextDueDate: v.due,
+              anchorDay: v.due === managed.nextDueDate ? managed.anchorDay : Number(v.due.slice(8, 10)),
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -16,6 +16,7 @@ import { AppLockGate } from '../components/lock';
 import { createAppLockRecord, writeAppLock } from '../core/appLock';
 import { SettingsView } from '../views/SettingsView';
 import { DashboardView } from '../views/DashboardView';
+import { AccountsView } from '../views/AccountsView';
 import { createMemoryStorage, createSyncHandler, type MemorySyncStorage } from '../../api/_syncHandler.js';
 import type { Account, Transaction } from '../types';
 
@@ -368,7 +369,7 @@ describe('Actions that empty the database turn sync off first', () => {
   });
 });
 
-describe('Dashboard details touched by sync', () => {
+describe('Ledger and Dashboard details touched by sync', () => {
   beforeEach(async () => {
     localStorage.clear();
     await seedCleanSlate(appDb, 'pt-BR', 'BRL', 'Keroo');
@@ -395,7 +396,7 @@ describe('Dashboard details touched by sync', () => {
     ]);
     render(
       <I18nProvider initialLanguage="pt-BR">
-        <DashboardView currency="BRL" />
+        <AccountsView currency="BRL" />
       </I18nProvider>
     );
     const rows = await screen.findAllByText('Fatura do cartão');

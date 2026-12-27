@@ -6,7 +6,6 @@ import {
   canDeleteTransaction,
   canEditTransaction,
   createTransfer,
-  deleteTransaction,
   isLedgerError,
   updateTransaction,
 } from '../db/ledger';
@@ -45,6 +44,9 @@ import {
   Trash2,
   Pencil,
 } from 'lucide-react';
+import { removeAccount, removeEntry } from '../db/records';
+import { EditDialog } from '../components/common/EditDialog';
+import { ExpenseSheet } from '../components/expense/ExpenseSheet';
 
 export interface AccountsViewProps {
   currency?: SupportedCurrency;
@@ -86,7 +88,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   const currencySymbol = getCurrencySymbol(currency, language);
 
   // Queries
-  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  const allAccounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  // Removed accounts stay only to name old entries.
+  const accounts = useMemo(() => allAccounts.filter((a) => !a.isArchived), [allAccounts]);
+  const [managed, setManaged] = useState<Account | null>(null);
+  const [sheetTxId, setSheetTxId] = useState<string | null>(null);
   const transactions = useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray(), [], []);
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
   const autoRules = useLiveQuery(() => db.auto_rules.toArray(), [], []);
@@ -133,10 +139,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
 
-  // Total balance
-  const totalBalanceCents = useMemo(() => {
-    return accounts.reduce((sum, a) => (a.isArchived ? sum : sum + a.currentBalanceCents), 0);
-  }, [accounts]);
 
   // Filtered transactions
   const filteredTransactions = useMemo(() => {
@@ -154,9 +156,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   // Account map
   const accountMap = useMemo(() => {
     const map = new Map<string, Account>();
-    for (const a of accounts) map.set(a.id, a);
+    for (const a of allAccounts) map.set(a.id, a);
     return map;
-  }, [accounts]);
+  }, [allAccounts]);
 
   // Instant Auto-Rules Evaluation on Payee input
   const handlePayeeChange = (val: string) => {
@@ -225,6 +227,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
   const openTransaction = (tx: Transaction) => {
     setConfirmDelete(false);
     setTxError(null);
+    if (tx.installmentPlanId || tx.subscriptionId) {
+      setSheetTxId(tx.id);
+      return;
+    }
     if (!canEditTransaction(tx)) {
       setTransferDetail(tx);
       return;
@@ -328,7 +334,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
       return;
     }
     try {
-      await deleteTransaction(db, tx.id);
+      await removeEntry(db, tx.id);
     } catch (err) {
       setTxError(ledgerErrorMessage(err));
       return;
@@ -572,12 +578,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
           <h2 className="text-xl font-semibold text-text-primary tracking-tight">
             {t('nav.accounts')}
           </h2>
-          <p className="text-xs text-text-secondary mt-0.5">
-            {t('accounts.total_balance')}:{' '}
-            <span className="font-mono tabular-nums font-semibold text-text-primary">
-              {formatCurrency(totalBalanceCents, currency, language)}
-            </span>
-          </p>
         </div>
 
         <div className="flex items-center gap-2 self-stretch sm:self-auto">
@@ -623,9 +623,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
             <span className="text-xs font-medium text-text-secondary">{t('accounts.all_accounts')}</span>
             <Wallet className="w-4 h-4 text-brand" />
           </div>
-          <div className="text-xl font-semibold font-mono tabular-nums text-text-primary">
-            {formatCurrency(totalBalanceCents, currency, language)}
-          </div>
           <span className="text-[11px] text-text-secondary mt-1 block">
             {t('accounts.accounts_count', { count: accounts.length })}
           </span>
@@ -651,12 +648,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                 </span>
                 {ACCOUNT_TYPE_ICONS[typeKey]}
               </div>
-              <div className="text-xl font-semibold font-mono tabular-nums text-text-primary truncate">
-                {formatCurrency(acc.currentBalanceCents, acc.currency || currency, language)}
-              </div>
               <span className="text-[11px] text-text-secondary mt-1 block truncate">
                 {t(`accounts.type.${typeKey}`)}
               </span>
+              <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setManaged(acc);
+                    }}
+                    aria-label={t('manage.edit', { name: acc.name })}
+                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                  </button>
             </div>
           );
         })}
@@ -712,7 +717,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                         {formatDateForLocale(tx.date, language)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-text-primary max-w-xs truncate">
-                        {canDeleteTransaction(tx) ? (
+                        {canDeleteTransaction(tx) || tx.installmentPlanId || tx.subscriptionId || tx.piggyBankId ? (
                           <button
                             type="button"
                             onClick={() => openTransaction(tx)}
@@ -1239,6 +1244,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
           )}
         </div>
       </Modal>
+
+      {managed && (
+        <EditDialog
+          title={t('manage.edit', { name: managed.name })}
+          fields={[{ key: 'name', label: t('manage.name'), value: managed.name }]}
+          onClose={() => setManaged(null)}
+          onSave={async ({ name }) => {
+            if (!name.trim()) return t('manage.err_name');
+            await db.accounts.update(managed.id, { name: name.trim(), updatedAt: new Date().toISOString() });
+          }}
+          deleteHint={t('manage.keeps_history')}
+          onDelete={async () => {
+            await removeAccount(db, managed.id);
+            setSelectedAccountId('all');
+          }}
+        />
+      )}
+      <ExpenseSheet isOpen={sheetTxId !== null} editId={sheetTxId} currency={currency} onClose={() => setSheetTxId(null)} />
     </div>
   );
 };

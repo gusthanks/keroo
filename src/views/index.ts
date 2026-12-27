@@ -5,3 +5,4 @@ export * from './SubscriptionsView';
 export * from './PiggyBanksView';
 export * from './SplitView';
 export * from './SettingsView';
+export * from './ExpensesView';

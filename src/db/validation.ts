@@ -37,6 +37,9 @@ export interface TableMonetaryConfig {
  * 8. piggy_banks: targetCents (>= 0), savedCents (>= 0)
  */
 export const MONETARY_RULES: Record<string, TableMonetaryConfig> = {
+  user_settings: {
+    rootFields: [{ field: 'monthlyLimitCents', allowNegative: false }],
+  },
   accounts: {
     rootFields: [
       { field: 'initialBalanceCents', allowNegative: false },

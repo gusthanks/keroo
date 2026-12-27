@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Redesign for daily use on the phone
+- Home rebuilt around the month: what is left, what is coming due, spending by category, committed installments.
+- Keypad sheet to add an expense; a payment method is created on first use. Monthly spending limit.
+- Phone tab bar: Home, Expenses, add, Due, More.
+- Editing and removal for installment purchases, paid bills, splits, accounts, cards, goals, contacts and bills.
+- Fixed iPhone safe areas, the mascot covering the tab bar, and a save that did nothing without an account.
+
 ### Added
 
 - **Edit and delete transactions.** In Accounts & Ledger, the description of a plain income or expense row opens an edit form. Saving moves the difference on the account balance (and between accounts, when the account changes). Delete asks for a second tap and gives the amount back to the account. Rows that belong to an installment plan, a bill payment, a split or a piggy bank are not editable, because the other half of the record would be left out of step.

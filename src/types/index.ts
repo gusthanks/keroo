@@ -83,6 +83,8 @@ export type TransactionType =
   | 'cc_installment'
   | 'split_share';
 
+export type PaymentMethod = 'pix' | 'debit' | 'cash' | 'credit';
+
 export type TransactionStatus = 'cleared' | 'uncleared' | 'reconciled';
 
 export interface Transaction {
@@ -101,8 +103,16 @@ export interface Transaction {
   installmentIndex?: number;  // e.g. 1 (for "1/10")
   totalInstallments?: number; // e.g. 10
 
+  // How it was paid, as picked in the add-expense sheet
+  paymentMethod?: PaymentMethod;
+
   // Subscription metadata
   subscriptionId?: string; // FK -> Subscription.id / RecurringBill.id
+  billDueDate?: ISODate; // Due date this payment settled, so it can be taken back
+  envelopeId?: string; // Envelope the payment was booked against, if any
+
+  // Savings goal movement
+  piggyBankId?: string; // FK -> PiggyBank.id
 
   // Split / IOU metadata
   splitExpenseId?: string; // FK -> SplitExpense.id
@@ -212,6 +222,7 @@ export interface InstallmentPlan {
   interestType: InterestType;
   interestRateMonthly?: number; // e.g. 0.0199 for 1.99%/mo
   installments: InstallmentScheduleItem[];
+  categoryId?: string | null; // FK -> Category.id
   createdAt: string;
 }
 
@@ -347,6 +358,7 @@ export interface UserSettings {
   currency: SupportedCurrency; // 'BRL' | 'USD' | 'EUR'
   theme: SupportedTheme; // 'light' | 'dark' | 'system'
   onboardingCompleted: boolean;
+  monthlyLimitCents?: Cents; // Spending limit for any month
   petNickname: string;
   roamingPetEnabled: boolean; // Enables Kawaii Doodle Frog wandering across screen
   rolloverModeDefault: 'rollover_negative' | 'reset_zero';

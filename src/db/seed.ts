@@ -195,6 +195,7 @@ export async function seedDemoData(
   await db.transaction('rw', db.tables, async () => {
     // 1. Establish clean slate categories first
     await writeCleanSlate(db, lang, currency, nickname, preserve);
+    await db.user_settings.update('global', { monthlyLimitCents: 500000 });
 
     // 2. Core Financial Accounts
     const accountChecking: Account = {

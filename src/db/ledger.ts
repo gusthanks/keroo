@@ -29,7 +29,10 @@ export type LedgerErrorCode =
   | 'ACCOUNT_NOT_FOUND'
   | 'INVALID_AMOUNT'
   | 'INVALID_DATE'
-  | 'SAME_ACCOUNT';
+  | 'SAME_ACCOUNT'
+  | 'CARD_CYCLE_MISSING'
+  | 'GOAL_WOULD_GO_NEGATIVE'
+  | 'PLAN_HAS_INTEREST';
 
 export class LedgerError extends Error {
   readonly code: LedgerErrorCode;
@@ -90,7 +93,9 @@ export function canDeleteTransaction(tx: Transaction): boolean {
  */
 export function balanceEffectCents(tx: Transaction): Cents | null {
   if (isPlainTransaction(tx)) return tx.type === 'income' ? tx.amountCents : -tx.amountCents;
-  if (isLinkedTransfer(tx)) return tx.transferDirection === 'in' ? tx.amountCents : -tx.amountCents;
+  if (isLinkedTransfer(tx) || (tx.piggyBankId && tx.transferDirection)) {
+    return tx.transferDirection === 'in' ? tx.amountCents : -tx.amountCents;
+  }
   return null;
 }
 

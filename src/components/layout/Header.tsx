@@ -91,12 +91,12 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {/* Keroo Mini Status Widget */}
-        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-surface-muted/30 border border-border-subtle">
+        <div className="flex items-center gap-2 sm:px-2.5 sm:py-1 rounded-xl sm:bg-surface-muted/30 sm:border border-border-subtle">
           <KerooMascot size={24} animated={false} pose={mood === 'sleepy' ? 'sleeping_bubble' : 'default_sitting'} ariaLabel={t('header.mascot_mini')} />
-          <span className="text-xs font-medium text-text-secondary truncate max-w-[80px]">
+          <span className="hidden sm:inline text-xs font-medium text-text-secondary truncate max-w-[80px]">
             {petNickname}
           </span>
-          <Badge variant={moodCfg.variant} size="sm" pill dot>
+          <Badge variant={moodCfg.variant} size="sm" pill dot className="hidden sm:inline-flex">
             {t(moodCfg.labelKey)}
           </Badge>
         </div>

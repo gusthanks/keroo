@@ -256,7 +256,7 @@ describe('Regression: navigation, palette, theme and piggy bank fixes', () => {
 
     fireEvent.click(screen.getByTestId('mobile-more-tab'));
     const sheet = screen.getByTestId('mobile-more-sheet');
-    expect(within(sheet).getAllByRole('menuitem')).toHaveLength(4);
+    expect(within(sheet).getAllByRole('menuitem')).toHaveLength(5);
     expect(within(sheet).getByText('Cartões & Parcelas')).toBeInTheDocument();
     expect(within(sheet).getByText('Divisão & Amigos')).toBeInTheDocument();
     expect(within(sheet).getByText('Configurações')).toBeInTheDocument();

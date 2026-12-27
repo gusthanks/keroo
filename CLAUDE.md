@@ -140,6 +140,7 @@ keroo/
     │   └── index.ts              # Entity TypeScript types (Account, Transaction, AutoRule, RecurringBill, ...) + doc-name aliases
     ├── core/                     # Pure financial & mascot engines (zero UI)
     │   ├── currency.ts           # Integer cents arithmetic, formatting & parsing (BRL/USD/EUR); defaultCurrencyFor(locale)
+    │   ├── spending.ts           # Month spending (one installment per month), monthly-limit outlook, bills still due
     │   ├── dates.ts              # LOCAL-calendar date helpers (getLocalTodayISO, formatDateForLocale) — never use toISOString() for "today"
     │   ├── accountForms.ts       # Pure helpers shared by views (bill radar selection, rate parsing, cadence/status labels)
     │   ├── envelopes.ts          # Envelope budgeting, To-Be-Budgeted pool & rollover calculations
@@ -158,6 +159,7 @@ keroo/
     │   ├── schema.ts             # KEROO_DB_SCHEMA_V1 table/index declarations; re-exports the entity types from src/types
     │   ├── validation.ts         # Dexie hooks rejecting non-integer cents on every monetary field
     │   ├── ledger.ts             # Atomic ledger corrections: updateTransaction, deleteTransaction, createTransfer (balances stay in step)
+    │   ├── records.ts            # Add, correct and remove whole records (purchases, bill payments, goal movements, accounts) atomically
     │   ├── syncEngine.ts         # Optional sync engine: change tracking, upload/receive cycle, conflict stop, safety copy (no row merging)
     │   ├── seed.ts               # Clean-slate category seed + bilingual demo dataset (seedCleanSlate, seedDemoData, reset/load)
     │   └── demoData.ts           # Re-exports seedDemoData / loadDemoData from seed.ts
@@ -165,23 +167,25 @@ keroo/
     │   ├── index.tsx             # I18nProvider, useTranslation, translate(), resolveInitialLocale (English-first boot)
     │   ├── en-US.json            # American English dictionary (authoring source of truth)
     │   └── pt-BR.json            # Brazilian Portuguese dictionary (100% key parity with en-US)
-    ├── components/               # Sure-inspired UI components (each folder except onboarding/ has an index.ts barrel)
+    ├── components/               # Sure-inspired UI components (each folder except onboarding/ and expense/ has an index.ts barrel)
     │   ├── layout/               # AppLayout, Sidebar, BottomNav (with "More" sheet), Header (lock button), theme helpers
-    │   ├── common/               # Button, Card, Input, Modal, Badge, ProgressBar
+    │   ├── common/               # Button, Card, Input, Modal, Badge, ProgressBar, EditDialog, MonthSwitcher
     │   ├── keroo/                # KerooMascot (raster), SpeechBubble, RoamingCompanion, mascot-assets.json (generated URLs)
+    │   ├── expense/              # ExpenseSheet: keypad form to add or correct an expense
     │   ├── lock/                 # AppLockGate (lock screen, lock now, idle auto-lock), LockScreen, AppLockCard (Settings)
     │   ├── sync/                 # SyncProvider (runs the engine, conflict dialog, notices), SyncCard (Settings), SyncIndicator (header chip)
     │   ├── command/              # CommandPalette (Cmd+K / Ctrl+K)
     │   └── onboarding/           # OnboardingWizard (4-step 60s setup)
-    ├── views/                    # Full page views + index.ts barrel; form modals live inside their views
-    │   ├── DashboardView.tsx     # Overview with live Keroo widget
+    ├── views/                    # Full page views + index.ts barrel; most form modals live inside their views
+    │   ├── DashboardView.tsx     # Home: left to spend this month, bills coming due, categories, committed installments
+    │   ├── ExpensesView.tsx      # A month's expenses, each one open to correction
     │   ├── AccountsView.tsx      # Checking/savings accounts & ledger
     │   ├── CreditCardsView.tsx   # Card statements & 1x-24x installment timeline
     │   ├── SubscriptionsView.tsx # Recurring bills radar & annual cost impact
     │   ├── PiggyBanksView.tsx    # Piggy Banks (Cofrinhos) savings goals & deposit dialog
     │   ├── SplitView.tsx         # Shared expense netting & IOU tabs
     │   └── SettingsView.tsx      # Language, currency, theme, demo reset, backup, sync, app lock
-    └── tests/                    # Vitest suites: 28 test files + setup.ts
+    └── tests/                    # Vitest suites: 30 test files + setup.ts
         ├── setup.ts                            # Test setup: jest-dom matchers + fake-indexeddb (not a test file)
         ├── accountForms.test.ts                # accountForms helpers: day/percent parsing, locale labels, bills-radar selection
         ├── appLock.test.tsx                    # Password record, lock screen gate, lock now, idle auto-lock, forgot path, Settings card
@@ -203,6 +207,7 @@ keroo/
         ├── kerooMood.test.ts                   # 5-mood cascade, guards, < 2ms benchmark, bill check-in queue
         ├── kerooMood.stress.test.ts            # 10,000-evaluation latency benchmark, priority and zero-budget/zero-income guards
         ├── mascotAssets.test.ts                # Shipped animation identity, cache-versioned URLs, native ICO frames, PWA icon sizes
+        ├── records.test.ts                     # Installments per month, corrections and removals keeping balances, goals and due dates in step
         ├── seed.empirical.test.ts              # Seed/demo datasets across locales & currencies, i18n parity, ROADMAP checkboxes
         ├── split.test.ts                       # Odd-cent payer absorption, percentage/exact splits, bilateral netting
         ├── subscriptions.test.ts               # Anchor-day preservation, cadence normalization, status machine, 3-day radar, snooze

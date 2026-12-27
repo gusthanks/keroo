@@ -26,7 +26,11 @@ import {
   Calendar,
   Clock,
   Layers,
+  Pencil,
 } from 'lucide-react';
+import type { Account } from '../types';
+import { removeAccount } from '../db/records';
+import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface CreditCardsViewProps {
   currency?: SupportedCurrency;
@@ -42,8 +46,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
   const installmentPlans = useLiveQuery(() => db.installment_plans.toArray(), [], []);
 
   // Filter credit card accounts
+  const [managed, setManaged] = useState<Account | null>(null);
   const creditCards = useMemo(() => {
-    return allAccounts.filter((a) => a.type === 'credit_card' && !a.isArchived);
+    return allAccounts.filter((a) => a.type === 'credit_card' && !a.isArchived && !a.isArchived);
   }, [allAccounts]);
 
   // Modal State
@@ -231,9 +236,17 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                       </span>
                     </div>
                   </div>
-                  <Badge variant="warning" size="sm">
-                    {t('credit_cards.card_badge')}
-                  </Badge>
+<button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setManaged(card);
+                    }}
+                    aria-label={t('manage.edit', { name: card.name })}
+                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
 
                 <div className="space-y-1.5">
@@ -546,6 +559,35 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
           </div>
         </form>
       </Modal>
+
+      {managed && (
+        <EditDialog
+          title={t('manage.edit', { name: managed.name })}
+          fields={[
+            { key: 'name', label: t('manage.name'), value: managed.name },
+            { key: 'closing', label: t('sheet.card_closing'), type: 'day', value: String(managed.closingDay ?? ''), optional: true },
+            { key: 'due', label: t('sheet.card_due'), type: 'day', value: String(managed.dueDay ?? ''), optional: true },
+            { key: 'limit', label: t('accounts.limit_field'), type: 'money', value: managed.creditLimitCents ? centsToText(managed.creditLimitCents, language) : '', optional: true },
+          ]}
+          onClose={() => setManaged(null)}
+          onSave={async (v) => {
+            if (!v.name.trim()) return t('manage.err_name');
+            const day = (x: string) => (x === '' ? undefined : /^\d{1,2}$/.test(x) && +x >= 1 && +x <= 31 ? +x : null);
+            const closingDay = day(v.closing);
+            const dueDay = day(v.due);
+            if (closingDay === null || dueDay === null) return t('manage.err_value');
+            await db.accounts.update(managed.id, {
+              name: v.name.trim(),
+              closingDay,
+              dueDay,
+              creditLimitCents: v.limit ? Math.abs(parseCurrencyToCents(v.limit, { locale: language, currency })) : undefined,
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+          deleteHint={t('manage.keeps_history')}
+          onDelete={() => removeAccount(db, managed.id)}
+        />
+      )}
     </div>
   );
 };

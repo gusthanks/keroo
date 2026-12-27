@@ -5,8 +5,8 @@
     "tagline": "Finanças simples, locais e sem estresse.",
     "subtitles": {
       "accounts": "Extrato de movimentações, saldo e importação de extratos",
-      "credit_cards": "Controle de faturas e projeção de 6 a 24 meses de parcelamentos",
-      "subscriptions": "Vencimentos recorrentes com preservação de dia-âncora",
+      "credit_cards": "Cartões e parcelas",
+      "subscriptions": "Contas e assinaturas a vencer",
       "piggy_banks": "Poupança com metas visuais e comemoração do Keroo",
       "split": "Livro-razão bilateral justo de despesas compartilhadas",
       "settings": "Moeda, tema, mascote e privacidade 100% local-first"
@@ -56,7 +56,7 @@
     "amount_with_symbol": "Valor ({symbol})"
   },
   "onboarding": {
-    "wizard_title": "Bem-vindo ao Keroo! 🐸",
+    "wizard_title": "Bem-vindo ao Keroo!",
     "wizard_subtitle": "Configure seu espaço financeiro em menos de 1 minuto.",
     "step1_title": "Escolha seu Idioma",
     "step1_desc": "Você pode alterar o idioma a qualquer momento nas configurações.",
@@ -77,11 +77,11 @@
     "mode_clean_desc": "Categorias essenciais criadas, saldos zerados. Perfeito para suas finanças reais.",
     "mode_demo": "Carregar Dados de Demonstração",
     "mode_demo_desc": "Contas, cartões com parcelas, boletos e cofrinhos já preenchidos para você testar tudo.",
-    "get_started": "Iniciar Minha Jornada Financeira 🚀",
+    "get_started": "Iniciar Minha Jornada Financeira",
     "pet_promise": "\"{name}\" estará ao seu lado lembrando você das contas e comemorando suas economias!"
   },
   "nav": {
-    "dashboard": "Painel",
+    "dashboard": "Início",
     "accounts": "Contas",
     "credit_cards": "Cartões & Parcelas",
     "subscriptions": "Assinaturas & Boletos",
@@ -89,14 +89,16 @@
     "split": "Divisão & Amigos",
     "settings": "Configurações",
     "more": "Mais",
-    "close_menu": "Fechar menu"
+    "close_menu": "Fechar menu",
+    "expenses": "Gastos",
+    "due": "A vencer"
   },
   "pet": {
-    "mood_thriving": "Próspero ✌️",
-    "mood_calm": "Tranquilo ☕",
-    "mood_alert": "Atento ❓",
+    "mood_thriving": "Próspero",
+    "mood_calm": "Tranquilo",
+    "mood_alert": "Atento",
     "mood_sweating": "Vamos organizar",
-    "mood_sleepy": "Dormindo 💤",
+    "mood_sleepy": "Dormindo",
     "coin_action": "Seu companheiro das finanças",
     "roaming_aria": "Keroo mascote companheiro flutuante",
     "drag_me": "Arraste-me!",
@@ -241,11 +243,12 @@
       "INVALID_DATE": "Data inválida.",
       "SAME_ACCOUNT": "Escolha duas contas diferentes.",
       "GENERIC": "Não foi possível salvar. Nada foi alterado."
-    }
+    },
+    "limit_field": "Limite do cartão"
   },
   "credit_cards": {
     "title": "Cartões & Projeção de Parcelas",
-    "subtitle": "Controle de faturas, limites e linha do tempo de parcelamentos futuros",
+    "subtitle": "Cartões e parcelas",
     "new_plan": "Novo Parcelamento (1x-24x)",
     "used_limit": "Limite Utilizado",
     "timeline_title": "Linha do Tempo de Parcelamentos Futuros",
@@ -295,7 +298,7 @@
   },
   "subscriptions": {
     "title": "Assinaturas & Boletos Recorrentes",
-    "subtitle": "Preservação de dia-âncora em meses curtos e controle de vencimentos",
+    "subtitle": "Contas e assinaturas a vencer",
     "annual_impact": "Impacto Anualizado Total",
     "monthly_equiv": "Equivalente Mensal Médio",
     "new_subscription": "Nova Assinatura / Boleto",
@@ -361,7 +364,7 @@
     "create_first": "Criar Primeiro Cofrinho",
     "lucky_coin": "+ Moeda da Sorte!",
     "target_date": "Meta: {date}",
-    "completed": "Concluído 🎉",
+    "completed": "Concluído",
     "of_target": "de {amount}",
     "suggested_pace": "Ritmo sugerido:",
     "per_month": "{amount} / mês",
@@ -373,7 +376,7 @@
     "withdraw_amount_label": "Valor a Resgatar (R$)",
     "take_from_account": "Retirar da Conta",
     "put_in_account": "Depositar na Conta",
-    "confirm_deposit": "Confirmar Depósito 🟡",
+    "confirm_deposit": "Confirmar Depósito",
     "confirm_withdraw": "Confirmar Resgate",
     "create_title": "Novo Cofrinho de Economia",
     "create_subtitle": "Defina sua meta financeira e data limite",
@@ -607,14 +610,6 @@
     "select": "Selecionar",
     "items": "itens"
   },
-  "quick_add": {
-    "need_account": "Para salvar um lançamento, primeiro crie uma conta.",
-    "create_account": "Criar conta",
-    "title": "Nova Transação Rápida",
-    "subtitle": "Adicione um lançamento direto no livro-caixa",
-    "payee_placeholder": "Ex: Almoço, Padaria, Uber, Salário...",
-    "amount_label": "Valor (R$ ou Moeda)"
-  },
   "lock": {
     "title": "O Keroo está trancado",
     "subtitle": "Digite sua senha para ver suas finanças.",
@@ -747,5 +742,82 @@
       "message_named": "Você tem {amount} a receber de despesas divididas ({names}). Que tal lembrar o pessoal do Pix?",
       "message": "Você tem {amount} a receber de despesas divididas. Que tal lembrar o pessoal do Pix?"
     }
+  },
+  "manage": {
+    "save": "Salvar",
+    "delete": "Apagar",
+    "confirm_delete": "Toque de novo para apagar",
+    "edit": "Editar {name}",
+    "name": "Nome",
+    "keeps_history": "Os lançamentos já feitos continuam no histórico.",
+    "err_name": "Escreva um nome.",
+    "err_value": "Confira os valores.",
+    "next_due": "Próximo vencimento"
+  },
+  "home": {
+    "previous_month": "Mês anterior",
+    "next_month": "Próximo mês",
+    "spent_in": "Gasto em {month}",
+    "left_in": "Resta em {month}",
+    "over_in": "Passou do limite em {month}",
+    "per_day": "{amount} por dia até o fim do mês",
+    "spent": "Gasto",
+    "still_due": "A vencer",
+    "limit": "Limite do mês",
+    "limit_of": "Limite {amount}",
+    "set_limit": "Definir limite",
+    "limit_title": "Limite de gastos do mês",
+    "due_title": "Vence nos próximos dias",
+    "due_none": "Nenhuma conta esperando.",
+    "due_later": "Nada nos próximos 3 dias.",
+    "overdue": "Atrasada",
+    "due_today": "Vence hoje",
+    "due_in": "Vence em {count} dias",
+    "paid_button": "Paguei",
+    "err_no_account": "Lance um gasto primeiro, para existir uma forma de pagamento.",
+    "by_category": "Com o quê",
+    "no_entries": "Nada lançado neste mês.",
+    "first_expense": "Lançar um gasto",
+    "committed_title": "Já comprometido em parcelas",
+    "latest": "Últimos gastos",
+    "see_all": "Ver todos"
+  },
+  "sheet": {
+    "title": "Novo gasto",
+    "edit_title": "Corrigir lançamento",
+    "amount": "Valor",
+    "paid_with": "Pago com",
+    "method": {
+      "pix": "Pix",
+      "debit": "Débito",
+      "cash": "Dinheiro",
+      "credit": "Crédito"
+    },
+    "which_card": "Qual cartão",
+    "which_account": "Qual conta",
+    "bank_name": "Conta",
+    "card_name": "Cartão",
+    "parcels": "{count}x",
+    "parcel_each": "{amount} cada",
+    "parcel_first": "1ª {first}, depois {rest}",
+    "parcel_less": "Uma parcela a menos",
+    "parcel_more": "Uma parcela a mais",
+    "card_closing": "Fatura fecha no dia",
+    "card_due": "Vence no dia",
+    "description": "Descrição (opcional)",
+    "erase": "Apagar último número",
+    "more": "Mais",
+    "fewer": "Menos",
+    "save": "Salvar {amount}",
+    "delete": "Apagar lançamento",
+    "delete_plan_hint": "Isso apaga todas as parcelas da compra.",
+    "default_payee": "Gasto",
+    "err_amount": "Digite um valor.",
+    "err_parcels": "O valor é pequeno demais para tantas parcelas.",
+    "err_cycle": "Preencha os dias de fechamento e vencimento.",
+    "err_save": "Não deu para salvar. Tente de novo.",
+    "err_goal": "O cofrinho já não tem esse valor.",
+    "description_placeholder": "Descrição",
+    "err_interest": "Essa compra tem juros. Apague e lance de novo."
   }
 }

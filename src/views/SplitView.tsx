@@ -31,6 +31,8 @@ import {
 } from 'lucide-react';
 
 type SplitRelationship = SplitParty['relationship'];
+import { removeContact } from '../db/records';
+import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface SplitViewProps {
   currency?: SupportedCurrency;
@@ -41,7 +43,10 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
   const today = getLocalTodayISO();
 
   // Queries
-  const contacts = useLiveQuery(() => db.split_parties.toArray(), [], []);
+  const allContacts = useLiveQuery(() => db.split_parties.toArray(), [], []);
+  const contacts = useMemo(() => allContacts.filter((c) => !c.isArchived), [allContacts]);
+  const [managedContact, setManagedContact] = useState<SplitParty | null>(null);
+  const [managedEntry, setManagedEntry] = useState<{ id: string; type: 'expense' | 'settlement' } | null>(null);
   const allExpenses = useLiveQuery(() => db.split_expenses.toArray(), [], []);
   const allSettlements = useLiveQuery(() => db.split_settlements.toArray(), [], []);
 
@@ -278,6 +283,13 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
             >
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
+                  <button
+                    type="button"
+                    onClick={() => setManagedContact(activeContact)}
+                    className="mb-2 text-xs text-brand-text underline underline-offset-4"
+                  >
+                    {t('manage.edit', { name: activeContact!.name })}
+                  </button>
                   <span className="text-xs font-medium text-text-secondary uppercase tracking-wider block">
                     {t('split.balance_with', { name: activeContact.name })}
                   </span>
@@ -378,7 +390,14 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
                             ) : (
                               <ArrowRightLeft className="w-3.5 h-3.5 text-brand" />
                             )}
-                            <span>{item.description}</span>
+                            <button
+                              type="button"
+                              onClick={() => setManagedEntry({ id: item.id, type: item.type })}
+                              aria-label={t('manage.edit', { name: item.description })}
+                              className="min-h-[36px] text-left underline decoration-border-strong underline-offset-4"
+                            >
+                              {item.description}
+                            </button>
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-text-secondary whitespace-nowrap">
@@ -550,6 +569,59 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
           </div>
         </form>
       </Modal>
+
+      {managedContact && (
+        <EditDialog
+          title={t('manage.edit', { name: managedContact.name })}
+          fields={[{ key: 'name', label: t('manage.name'), value: managedContact.name }]}
+          onClose={() => setManagedContact(null)}
+          onSave={async ({ name }) => {
+            if (!name.trim()) return t('manage.err_name');
+            await db.split_parties.update(managedContact.id, { name: name.trim() });
+          }}
+          onDelete={() => removeContact(db, managedContact.id)}
+          deleteHint={t('manage.keeps_history')}
+        />
+      )}
+      {(() => {
+        if (!managedEntry) return null;
+        const expense = managedEntry.type === 'expense' ? allExpenses.find((e) => e.id === managedEntry.id) : undefined;
+        const settlement = managedEntry.type === 'settlement' ? allSettlements.find((s) => s.id === managedEntry.id) : undefined;
+        const record = expense ?? settlement;
+        if (!record) return null;
+        const total = expense ? expense.totalAmountCents : settlement!.amountCents;
+        return (
+          <EditDialog
+            title={t('manage.edit', { name: expense?.description ?? t('split.settlement_default') })}
+            fields={[
+              ...(expense ? [{ key: 'description', label: t('common.description'), value: expense.description }] : []),
+              { key: 'amount', label: t('split.total_label'), type: 'money' as const, value: centsToText(total, language) },
+              { key: 'date', label: t('common.date'), type: 'date' as const, value: record.date },
+            ]}
+            onClose={() => setManagedEntry(null)}
+            onSave={async (v) => {
+              const cents = parseCurrencyToCents(v.amount, { locale: language, currency });
+              if (cents <= 0) return t('manage.err_value');
+              if (!expense) {
+                await db.split_settlements.update(record.id, { amountCents: cents, date: v.date });
+                return;
+              }
+              const other = expense.shares.find((s) => s.partyId !== 'USER')?.partyId;
+              if (!v.description.trim() || !other) return t('manage.err_value');
+              await db.split_expenses.update(record.id, {
+                description: v.description.trim(),
+                totalAmountCents: cents,
+                date: v.date,
+                // The amount only changes the shares when it changes.
+                ...(cents === total
+                  ? {}
+                  : { shares: split50_50(cents, expense.paidByPartyId, other), splitMethod: 'equal_50_50' as const }),
+              });
+            }}
+            onDelete={() => (expense ? db.split_expenses.delete(record.id) : db.split_settlements.delete(record.id))}
+          />
+        );
+      })()}
     </div>
   );
 };

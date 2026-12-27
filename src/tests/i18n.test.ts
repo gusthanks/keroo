@@ -249,7 +249,7 @@ describe('translate() and the i18n hooks', () => {
       React.createElement(I18nProvider, { initialLanguage: 'en-US', children });
     const { result } = renderHook(() => useTranslation(), { wrapper });
     expect(result.current.language).toBe('en-US');
-    expect(result.current.t('quick_add.title')).toBe('Quick New Transaction');
+    expect(result.current.t('sheet.title')).toBe('New expense');
     expect(result.current.t('onboarding.pet_promise', { name: 'Froggo' })).toContain('"Froggo"');
   });
 });
@@ -266,6 +266,10 @@ const UI_SOURCE_FILES: string[] = [
   'src/views/CreditCardsView.tsx',
   'src/views/SubscriptionsView.tsx',
   'src/views/DashboardView.tsx',
+  'src/views/ExpensesView.tsx',
+  'src/components/expense/ExpenseSheet.tsx',
+  'src/components/common/EditDialog.tsx',
+  'src/components/common/MonthSwitcher.tsx',
   'src/views/PiggyBanksView.tsx',
   'src/views/SplitView.tsx',
   'src/views/SettingsView.tsx',

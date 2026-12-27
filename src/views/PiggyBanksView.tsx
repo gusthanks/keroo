@@ -19,7 +19,9 @@ import {
   ArrowUpRight,
   Calendar,
   Coins,
+  Pencil,
 } from 'lucide-react';
+import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface PiggyBanksViewProps {
   currency?: SupportedCurrency;
@@ -42,7 +44,8 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
 
   // Queries
   const piggyBanks = useLiveQuery(() => db.piggy_banks.toArray(), [], []);
-  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
+  const [managed, setManaged] = useState<PiggyBank | null>(null);
+  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.isArchived).toArray(), [], []);
 
   // Modals & Active Cofrinho state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -146,6 +149,8 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
           type: 'transfer',
           categoryId: null,
           payee: piggy.name,
+          piggyBankId: piggyId,
+          transferDirection: isDeposit ? 'out' : 'in',
           // Persisted ledger note, written once in the active language (not re-translated at render time).
           notes: isDeposit
             ? t('piggy_banks.deposit_note', { name: piggy.name })
@@ -329,9 +334,22 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                       </div>
                     </div>
 
-                    <Badge variant={isCompleted ? 'success' : 'coin'} size="sm">
+                    <div className="flex items-center gap-1">
+<Badge variant={isCompleted ? 'success' : 'coin'} size="sm">
                       {isCompleted ? t('piggy_banks.completed') : `${Math.round(percentage)}%`}
                     </Badge>
+<button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setManaged(pb);
+                    }}
+                    aria-label={t('manage.edit', { name: pb.name })}
+                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
+                  >
+                    <Pencil className="w-4 h-4" aria-hidden="true" />
+                  </button>
+</div>
                   </div>
 
                   {/* Balances */}
@@ -533,6 +551,30 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
           </div>
         </form>
       </Modal>
+
+      {managed && (
+        <EditDialog
+          title={t('manage.edit', { name: managed.name })}
+          fields={[
+            { key: 'name', label: t('manage.name'), value: managed.name },
+            { key: 'target', label: t('piggy_banks.target_label'), type: 'money', value: centsToText(managed.targetCents, language) },
+            { key: 'date', label: t('piggy_banks.deadline_label'), type: 'date', value: managed.targetDate ?? '', optional: true },
+          ]}
+          onClose={() => setManaged(null)}
+          onSave={async (v) => {
+            const targetCents = parseCurrencyToCents(v.target, { locale: language, currency });
+            if (!v.name.trim() || targetCents <= 0) return t('manage.err_value');
+            await db.piggy_banks.update(managed.id, {
+              name: v.name.trim(),
+              targetCents,
+              targetDate: v.date || undefined,
+              updatedAt: new Date().toISOString(),
+            });
+          }}
+          onDelete={() => db.piggy_banks.delete(managed.id)}
+          deleteHint={t('manage.keeps_history')}
+        />
+      )}
     </div>
   );
 };

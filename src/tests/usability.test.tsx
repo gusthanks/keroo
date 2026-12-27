@@ -241,13 +241,13 @@ describe('Backup reminder', () => {
         <DashboardView currency="BRL" />
       </I18nProvider>
     );
-    await screen.findByTestId('keroo-mascot-container');
+    await screen.findByTestId('month-summary');
     expect(screen.queryByTestId('backup-reminder')).toBeNull();
   });
 });
 
-describe('Quick add without any account', () => {
-  it('says an account is needed and offers to create one instead of ignoring the save', async () => {
+describe('Adding an expense with nothing set up yet', () => {
+  it('saves in a few taps and creates the payment method on the way', async () => {
     localStorage.clear();
     await seedCleanSlate(db, 'en-US', 'USD', 'Keroo');
     await db.user_settings.update('global', { onboardingCompleted: true });
@@ -259,11 +259,14 @@ describe('Quick add without any account', () => {
 
     const nav = await screen.findByTestId('mobile-bottom-nav');
     fireEvent.click(within(nav).getByRole('button', { name: 'New Transaction' }));
+    const sheet = within(screen.getByRole('dialog'));
+    for (const key of ['1', '2', '5', '0']) fireEvent.click(sheet.getByRole('button', { name: key }));
+    fireEvent.click(await sheet.findByRole('button', { name: 'Groceries' }));
+    fireEvent.click(sheet.getByRole('button', { name: /^Save/ }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('You need an account');
-    expect(screen.getByRole('button', { name: 'Save Transaction' })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const [row] = await db.transactions.toArray();
+    expect(row).toMatchObject({ amountCents: 1250, payee: 'Groceries', paymentMethod: 'pix' });
+    expect((await db.accounts.get(row.accountId))?.currentBalanceCents).toBe(-1250);
   });
 });
