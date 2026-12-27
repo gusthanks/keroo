@@ -547,7 +547,8 @@
     "lock_changed_msg": "Senha trocada.",
     "lock_disabled_msg": "A senha está desligada.",
     "backup_last_export": "Último backup exportado em {date} (há {days} dias).",
-    "backup_never": "Nenhum backup exportado deste aparelho ainda."
+    "backup_never": "Nenhum backup exportado deste aparelho ainda.",
+    "sync_off_note": "A sincronização será desligada neste aparelho antes, para que a cópia do servidor não seja trocada por estes dados."
   },
   "header": {
     "command_palette_title": "Buscar / Ações rápidas (Cmd+K ou Ctrl+K)",
@@ -624,7 +625,98 @@
     "forgot_desc": "O Keroo não consegue recuperar a senha. O único jeito de entrar de novo é apagar todos os dados do Keroo neste navegador e começar outra vez. Depois, você pode restaurar um arquivo de backup em Configurações → Backup e Restauração.",
     "erase_button": "Apagar tudo e recomeçar",
     "erase_error": "Não foi possível apagar os dados. Feche as outras janelas do Keroo e tente de novo.",
-    "button_title": "Trancar o Keroo agora"
+    "button_title": "Trancar o Keroo agora",
+    "forgot_sync_note": "Se a sincronização estava ligada, ela será desligada neste navegador. Depois de recomeçar, digite a chave de sincronização em Configurações para receber seus dados de volta."
+  },
+  "sync": {
+    "title": "Sincronização entre aparelhos",
+    "desc": "Mantém os mesmos dados no celular e no computador. Uma cópia cifrada fica no servidor deste Keroo, e só quem tem a chave consegue ler.",
+    "status": {
+      "off": "Desligada",
+      "synced": "Sincronizado",
+      "pending": "Mudanças aguardando envio",
+      "syncing": "Sincronizando",
+      "offline": "Sem conexão",
+      "conflict": "Os dois aparelhos mudaram",
+      "error": "Sincronização parada"
+    },
+    "chip": {
+      "off": "Desligada",
+      "synced": "Sincronizado",
+      "pending": "A enviar",
+      "syncing": "Sincronizando",
+      "offline": "Sem conexão",
+      "conflict": "Conflito",
+      "error": "Erro"
+    },
+    "chip_title": "Sincronização: {status}",
+    "last_sync": "Última conferência com o servidor: {when}",
+    "local_changes_waiting": "Há mudanças neste aparelho que ainda não foram enviadas.",
+    "activate_btn": "Ligar neste aparelho",
+    "join_btn": "Já tenho uma chave",
+    "activate_help": "Ligue primeiro no aparelho que já tem seus dados: ele cria a chave e envia a primeira cópia. No outro aparelho, use Já tenho uma chave.",
+    "join_label": "Chave de sincronização",
+    "join_placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+    "join_warning": "Os dados que estão neste aparelho serão trocados pelos da cópia. O que está aqui agora fica guardado numa cópia de segurança e dá para voltar atrás.",
+    "join_confirm_btn": "Conectar e receber os dados",
+    "key_title": "Sua chave de sincronização",
+    "key_help": "Digite esta chave no outro aparelho, em Configurações, Sincronização, Já tenho uma chave. Guarde-a bem: quem tem a chave lê seus dados, e sem ela ninguém lê a cópia.",
+    "show_key_btn": "Mostrar",
+    "hide_key_btn": "Esconder",
+    "copy_key_btn": "Copiar",
+    "key_copied": "Chave copiada.",
+    "sync_now_btn": "Sincronizar agora",
+    "disconnect_btn": "Desligar neste aparelho",
+    "delete_remote_btn": "Apagar a cópia do servidor",
+    "confirm_again": "Toque de novo para confirmar",
+    "delete_remote_help": "Desligar neste aparelho mantém a cópia no servidor. Apagar a cópia desliga a sincronização em todos os aparelhos. Nos dois casos, os dados de cada aparelho ficam onde estão.",
+    "activated_msg": "Sincronização ligada. A primeira cópia já foi enviada.",
+    "joined_msg": "Conectado. Este aparelho agora mostra os dados da cópia.",
+    "disconnected_msg": "Sincronização desligada neste aparelho.",
+    "remote_deleted_msg": "Cópia apagada do servidor.",
+    "safety_title": "Cópia de segurança",
+    "safety_holds": {
+      "this_device": "Guardada em {when}: os dados que estavam neste aparelho antes de serem trocados.",
+      "other_device": "Guardada em {when}: os dados do outro aparelho que você decidiu não usar."
+    },
+    "safety_restore_btn": "Voltar para esses dados",
+    "notice": {
+      "received": "Este aparelho recebeu os dados mais novos do outro aparelho.",
+      "remote_deleted": "A cópia do servidor foi apagada em outro aparelho. A sincronização foi desligada aqui, e seus dados continuam neste aparelho.",
+      "safety_restored": "Os dados da cópia de segurança estão de volta e serão enviados ao servidor."
+    },
+    "notice_close": "Fechar aviso",
+    "device": {
+      "mobile": "celular",
+      "desktop": "computador"
+    },
+    "conflict_title": "Os dois aparelhos têm mudanças",
+    "conflict_desc": "Este aparelho tem mudanças que não foram enviadas, e o outro aparelho enviou mudanças nesse meio tempo. O Keroo não junta os dois sozinho. Escolha qual fica.",
+    "conflict_this": "Este aparelho",
+    "conflict_other": "Outro aparelho",
+    "conflict_side_detail": "{transactions} lançamentos, {accounts} contas",
+    "conflict_changed_at": "Mudou em {when}",
+    "conflict_when_unknown": "Data da mudança desconhecida",
+    "conflict_safety_note": "O lado que você não escolher fica guardado na cópia de segurança, em Configurações, e dá para voltar para ele.",
+    "conflict_keep_local_btn": "Ficar com este aparelho",
+    "conflict_keep_remote_btn": "Ficar com o outro aparelho",
+    "conflict_later_btn": "Decidir depois",
+    "conflict_banner": "A sincronização está parada: os dois aparelhos mudaram.",
+    "conflict_banner_btn": "Resolver",
+    "err": {
+      "INVALID_KEY": "Essa chave está incompleta. Ela tem 25 letras e números.",
+      "KEY_NOT_FOUND": "Nenhuma cópia foi encontrada com essa chave. Confira os caracteres.",
+      "OTHER_KEY": "Este Keroo já sincroniza com outra chave. Use Já tenho uma chave e digite a chave do aparelho que ligou a sincronização.",
+      "NOT_CONFIGURED": "Este endereço do Keroo ainda não tem onde guardar a cópia. A sincronização precisa de um armazenamento ligado ao projeto.",
+      "OFFLINE": "Sem conexão com o servidor. Tente de novo quando a internet voltar.",
+      "SERVER": "O servidor não respondeu como esperado. Tente de novo em alguns minutos.",
+      "TOO_LARGE": "Os dados passaram do tamanho que a sincronização aceita (4 MB).",
+      "DECRYPT_FAILED": "A cópia não pôde ser lida com esta chave.",
+      "BAD_SNAPSHOT": "A cópia do servidor está num formato que este Keroo não entende. Atualize o app nos dois aparelhos.",
+      "CRYPTO_UNAVAILABLE": "Este navegador bloqueia a criptografia neste endereço. Abra o Keroo por HTTPS.",
+      "NOTHING_TO_SEND": "Termine a configuração inicial antes de ligar a sincronização.",
+      "GENERIC": "Não foi possível concluir. Tente de novo."
+    }
   },
   "insights": {
     "delivery_spike": {

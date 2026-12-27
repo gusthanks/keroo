@@ -377,6 +377,12 @@ Keroo is designed to run seamlessly as an installed app on iOS (iPhone) and desk
 - **Service Worker (`public/sw.js`)**: Precaches the app shell (`./`, `index.html`, `manifest.json`, mascot art and icons, all relative to the worker so a sub-path deployment works) and answers page navigations **network-first** (falling back to the cached copy offline, so a rebuilt app shows up on the next open) and other GET requests with a **Stale-While-Revalidate** strategy, caching only successful same-origin responses (HTML, JavaScript bundles, CSS stylesheets, and icons) and never intercepting Vite dev-server paths. `src/main.tsx` registers it in production builds only, so the dev server never serves cached Vite modules.
 - **Network Independence**: The app shell loads instantly from cache even when the device is completely offline or in Airplane Mode. All ledger modifications write immediately to local IndexedDB.
 
+### 5.1.1 Optional sync (`/api/sync`)
+- **Off by default.** Keroo stays a local-first app with no backend. On a Vercel deployment with a private Blob store connected, Settings can turn on sync between devices.
+- **Shape.** `src/db/syncEngine.ts` uploads the whole database as one snapshot (the backup format), encrypted in the browser by `src/core/syncCrypto.ts` (AES-GCM-256, key derived with HKDF from a 25-character sync key that never leaves the browser). `api/sync.js` stores that one opaque file; `api/_syncHandler.js` holds the logic (version-conditioned `PUT`, `304` for a known version, one sync key per deployment).
+- **No merging.** Balances are stored running totals, so two edited snapshots cannot be combined safely. Each device remembers the server version it last saw and whether it changed since. Same version + local changes uploads; newer version + no local changes replaces local data (after a safety copy); newer version + local changes stops in a conflict dialog.
+- **Service worker.** `public/sw.js` never handles `/api/`, so sync always talks to the network.
+
 ### 5.2 Web App Manifest (`public/manifest.json`) & Theme Colors
 The manifest configures standalone display, `orientation: "any"`, a single `theme_color` / `background_color` of `#121417`, and icons (192px, 512px, and a 512px maskable icon). The light/dark browser-chrome pair lives in `index.html` instead, as two `<meta name="theme-color">` tags with media queries: `#10b981` for `(prefers-color-scheme: light)` and `#121417` for `(prefers-color-scheme: dark)`.
 

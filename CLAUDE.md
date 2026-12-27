@@ -111,9 +111,13 @@ keroo/
 │   ├── DESIGN_SYSTEM.md          # OKLCH tokens, typography, 1px borders, layout
 │   ├── ROADMAP.md                # 6 sequential stages with granular checkboxes
 │   └── screenshots/              # App screenshots taken with demo data
+├── api/                          # Vercel Functions (only used when the app is hosted on Vercel; everything else ignores it)
+│   ├── sync.js                   # /api/sync: optional sync endpoint on a PRIVATE Vercel Blob store; 503 when no store is connected
+│   ├── _syncHandler.js           # The endpoint's logic with the storage passed in (GET/PUT/DELETE, version conditions, one sync key per deployment) + in-memory storage for tests
+│   └── _syncHandler.d.ts         # Types for the handler, so the TypeScript tests can import it
 ├── public/
 │   ├── manifest.json             # PWA web app manifest (standalone; theme/background color #121417)
-│   ├── sw.js                     # Service worker: precached shell + built JS/CSS, network-first pages, stale-while-revalidate assets
+│   ├── sw.js                     # Service worker: precached shell + built JS/CSS, network-first pages, stale-while-revalidate assets; never handles /api/
 │   ├── favicon.ico               # Root favicon fallback
 │   ├── mascot/                   # Shipped mascot art: idle.webp loop, idle.png and rest.png static frames
 │   └── icons/                    # PNG/ICO icons rendered from the mascot portrait (favicons, Apple, PWA, maskable, portrait sizes)
@@ -145,12 +149,14 @@ keroo/
     │   ├── autoRules.ts          # Auto-categorization rule engine, payee cleaning & SHA-256 dedup hashing
     │   ├── importParser.ts       # CSV & OFX bank statement parsers
     │   ├── backup.ts             # JSON backup export / validated atomic restore of every Dexie table (`keroo-backup` v1)
-    │   └── appLock.ts            # App lock: salted PBKDF2-SHA-256 password record in localStorage, idle timeout
+    │   ├── appLock.ts            # App lock: salted PBKDF2-SHA-256 password record in localStorage, idle timeout
+    │   └── syncCrypto.ts         # Optional sync: 25-character sync key, HKDF-derived server token + AES-GCM key, snapshot envelope
     ├── db/                       # Local-first persistence layer
     │   ├── index.ts              # KerooDatabase (Dexie) class & the `db` instance; re-exports schema and validation
     │   ├── schema.ts             # KEROO_DB_SCHEMA_V1 table/index declarations; re-exports the entity types from src/types
     │   ├── validation.ts         # Dexie hooks rejecting non-integer cents on every monetary field
     │   ├── ledger.ts             # Atomic ledger corrections: updateTransaction, deleteTransaction, createTransfer (balances stay in step)
+    │   ├── syncEngine.ts         # Optional sync engine: change tracking, upload/receive cycle, conflict stop, safety copy (no row merging)
     │   ├── seed.ts               # Clean-slate category seed + bilingual demo dataset (seedCleanSlate, seedDemoData, reset/load)
     │   └── demoData.ts           # Re-exports seedDemoData / loadDemoData from seed.ts
     ├── i18n/                     # Bilingual translation engine
@@ -162,6 +168,7 @@ keroo/
     │   ├── common/               # Button, Card, Input, Modal, Badge, ProgressBar
     │   ├── keroo/                # KerooMascot (raster), SpeechBubble, RoamingCompanion, mascot-assets.json (generated URLs)
     │   ├── lock/                 # AppLockGate (lock screen, lock now, idle auto-lock), LockScreen, AppLockCard (Settings)
+    │   ├── sync/                 # SyncProvider (runs the engine, conflict dialog, notices), SyncCard (Settings), SyncIndicator (header chip)
     │   ├── command/              # CommandPalette (Cmd+K / Ctrl+K)
     │   └── onboarding/           # OnboardingWizard (4-step 60s setup)
     ├── views/                    # Full page views + index.ts barrel; form modals live inside their views
@@ -171,8 +178,8 @@ keroo/
     │   ├── SubscriptionsView.tsx # Recurring bills radar & annual cost impact
     │   ├── PiggyBanksView.tsx    # Piggy Banks (Cofrinhos) savings goals & deposit dialog
     │   ├── SplitView.tsx         # Shared expense netting & IOU tabs
-    │   └── SettingsView.tsx      # Language, currency, theme, demo reset, backup, app lock
-    └── tests/                    # Vitest suites: 26 test files + setup.ts
+    │   └── SettingsView.tsx      # Language, currency, theme, demo reset, backup, sync, app lock
+    └── tests/                    # Vitest suites: 28 test files + setup.ts
         ├── setup.ts                            # Test setup: jest-dom matchers + fake-indexeddb (not a test file)
         ├── accountForms.test.ts                # accountForms helpers: day/percent parsing, locale labels, bills-radar selection
         ├── appLock.test.tsx                    # Password record, lock screen gate, lock now, idle auto-lock, forgot path, Settings card
@@ -198,6 +205,8 @@ keroo/
         ├── split.test.ts                       # Odd-cent payer absorption, percentage/exact splits, bilateral netting
         ├── subscriptions.test.ts               # Anchor-day preservation, cadence normalization, status machine, 3-day radar, snooze
         ├── subscriptionsSplit.stress.test.ts   # 48-cycle anchor-day drift, status boundaries, 50-transaction netting
+        ├── sync.test.ts                        # Sync key and encryption, the endpoint handler, two devices through it (conflict, offline, races, reset)
+        ├── syncUi.test.tsx                     # Sync card, header chip, conflict dialog, reset and forgot-password turning sync off, Dashboard transfer signs
         ├── usability.test.tsx                  # Ledger edit/delete/transfer and file import in the UI, bill removal, backup reminder
         └── views.test.tsx                      # Every page view renders; bills radar, re-import and validation regressions
 ```

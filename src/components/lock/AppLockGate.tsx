@@ -6,6 +6,7 @@ import {
   readAppLock,
   type AppLockStorage,
 } from '../../core/appLock';
+import { clearSyncState } from '../../db/syncEngine';
 import { LockScreen } from './LockScreen';
 
 export interface AppLockContextValue {
@@ -28,9 +29,14 @@ export const useAppLock = (): AppLockContextValue => useContext(AppLockContext);
 /** Activity that keeps the app unlocked. */
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 
-/** Forgotten password: wipe every table and the lock, then start again at onboarding. */
+/**
+ * Forgotten password: wipe every table and the lock, then start again at onboarding.
+ * Sync is turned off on this browser too, so the emptied database can never be uploaded
+ * over the good copy; typing the sync key again brings the data back.
+ */
 async function eraseAllAndRestart(): Promise<void> {
   await db.delete();
+  clearSyncState();
   clearAppLock();
   window.location.reload();
 }

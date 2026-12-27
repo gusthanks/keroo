@@ -73,6 +73,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           onToggleTheme={onToggleTheme}
           onOpenCommandPalette={onOpenCommandPalette}
           onLock={onLock}
+          onOpenSync={() => onNavigate('settings')}
         />
 
         {/* Scrollable Main Viewport Area */}

@@ -15,6 +15,7 @@ import {
 } from '../i18n';
 import { db, KEROO_DB_SCHEMA_V1 } from '../db';
 import { BACKUP_ERROR_CODES } from '../core/backup';
+import { SYNC_ERROR_CODES } from '../db/syncEngine';
 import type { ImportWarningCode } from '../core/importParser';
 import type { KerooPose } from '../core/kerooMood';
 import { INSIGHT_TEXT_KEYS } from '../core/kerooInsights';
@@ -52,6 +53,9 @@ const IMPORT_WARNING_CODES = {
   AMBIGUOUS_DATE_FORMAT: true,
   AMBIGUOUS_AMOUNT: true,
 } satisfies Record<ImportWarningCode, true>;
+
+/** Every sync status the card and the header chip can show. */
+const SYNC_STATUSES = ['off', 'synced', 'pending', 'syncing', 'offline', 'conflict', 'error'];
 
 /** Every mascot pose; `satisfies` makes tsc fail when a pose is added without an aria label. */
 const KEROO_POSES = {
@@ -278,6 +282,9 @@ const UI_SOURCE_FILES: string[] = [
   'src/components/lock/AppLockCard.tsx',
   'src/components/lock/AppLockGate.tsx',
   'src/components/lock/LockScreen.tsx',
+  'src/components/sync/SyncCard.tsx',
+  'src/components/sync/SyncIndicator.tsx',
+  'src/components/sync/SyncProvider.tsx',
   ...readdirSync(resolve(PROJECT_ROOT, 'src/components/common'))
     .filter((name) => name.endsWith('.tsx'))
     .sort()
@@ -301,6 +308,8 @@ const LOCALE_FREE_CORE_FILES: string[] = [
   'src/core/kerooInsights.ts',
   'src/core/split.ts',
   'src/core/subscriptions.ts',
+  'src/core/syncCrypto.ts',
+  'src/db/syncEngine.ts',
 ];
 
 /**
@@ -584,6 +593,14 @@ describe('Translation keys used by the UI exist in both languages', () => {
     ...family('settings.backup_tables', Object.keys(KEROO_DB_SCHEMA_V1)),
     // DashboardView: t(item.titleKey) / t(item.messageKey) for spending insights.
     ...INSIGHT_TEXT_KEYS,
+    // Sync: t(`sync.err.${code}`) with a GENERIC fallback, and the status, chip, notice,
+    // device and safety-copy families.
+    ...family('sync.err', [...SYNC_ERROR_CODES, 'GENERIC']),
+    ...family('sync.status', SYNC_STATUSES),
+    ...family('sync.chip', SYNC_STATUSES),
+    ...family('sync.notice', ['received', 'remote_deleted', 'safety_restored']),
+    ...family('sync.device', ['mobile', 'desktop']),
+    ...family('sync.safety_holds', ['this_device', 'other_device']),
   ];
 
   it('finds a healthy number of static keys in the sources', () => {

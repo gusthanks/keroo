@@ -141,13 +141,15 @@ To get a newer version later, run `npm run app:update`. It runs `git pull`, `npm
 ## Your data
 
 - Everything is stored in your browser's IndexedDB, through Dexie. Your language and theme choices are also kept in `localStorage`.
-- Nothing leaves the device. Keroo has no backend, no accounts and no analytics, and it makes no network requests beyond loading its own files.
+- Nothing leaves the device unless you turn on sync (below). Keroo has no accounts and no analytics, and by default it makes no network requests beyond loading its own files.
 - That also means your browser holds the only copy. Clearing site data, removing the browser or changing devices erases it.
 - **Settings → Backup & Restore → Export backup** saves a file named `keroo-backup-YYYY-MM-DD.json` containing all 14 tables.
 - **Restore from file** checks that the file is a valid Keroo backup, shows when it was made and how many records it holds, and asks you to confirm. It then replaces all current data in a single database transaction: either everything is restored or nothing changes.
 - The same card shows how much storage Keroo is using. At the end of onboarding, Keroo also asks the browser to keep its storage persistent (best effort; the browser decides).
 
 - **Settings → App lock** sets a password that Keroo asks for when it opens and after 10 minutes without use. Only a salted PBKDF2-SHA-256 hash is stored, in this browser's `localStorage`, so it is not part of backups. The lock keeps other people who use the computer out of Keroo, but it does not encrypt the database. If you forget the password, the lock screen can erase all Keroo data, so you can start again and restore a backup.
+
+- **Settings → Sync between devices** (optional, only when Keroo is hosted on Vercel with a private Blob store connected to the project) keeps the same data on more than one device. The first device makes a 25-character key and uploads an encrypted copy to the deployment's `/api/sync`; the other device types the key. The server only holds a file it cannot read. Sync replaces whole copies and is meant for using one device at a time: if both devices change before they sync, Keroo stops and asks which side to keep, and the other side stays in a safety copy. The key is stored in this browser's `localStorage`, so anyone who can open Keroo on the device can read it; keep it like a password.
 
 Export a backup regularly and keep it somewhere you trust.
 

@@ -24,6 +24,7 @@ import { Badge } from '../components/common/Badge';
 import { Input } from '../components/common/Input';
 import { Modal } from '../components/common/Modal';
 import { AppLockCard } from '../components/lock';
+import { SyncCard, useSync } from '../components/sync';
 import {
   Settings as SettingsIcon,
   Globe,
@@ -92,6 +93,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onRestoreComplete = () => window.location.reload(),
 }) => {
   const { t, language, setLanguage } = useTranslation();
+  const sync = useSync();
 
   // Settings from DB
   const settings = useLiveQuery(() => db.user_settings.get('global'));
@@ -214,6 +216,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsOperating(true);
     setModalError(null);
     try {
+      // Demo rows must never replace the real copy on the server.
+      if (sync.view.connected) sync.disconnect();
       await seedDemoData(db, language, currency, currentNickname, await readPreserve());
       setIsDemoConfirmOpen(false);
       setFeedbackMsg(t('settings.demo_loaded'));
@@ -231,6 +235,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsOperating(true);
     setModalError(null);
     try {
+      // An emptied database must never replace the copy on the server.
+      if (sync.view.connected) sync.disconnect();
       await seedCleanSlate(db, language, currency, currentNickname, await readPreserve());
       setIsResetConfirmOpen(false);
       setFeedbackMsg(t('settings.reset_done'));
@@ -704,10 +710,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </Card>
 
-      {/* 7. App lock (password asked when Keroo opens) */}
+      {/* 7. Sync between devices (optional; needs the deployment's /api/sync endpoint) */}
+      <SyncCard />
+
+      {/* 8. App lock (password asked when Keroo opens) */}
       <AppLockCard />
 
-      {/* 8. Privacy & Security Pledge */}
+      {/* 9. Privacy & Security Pledge */}
       <Card className="bg-surface-muted/20 border-brand-border/30">
         <div className="flex items-start gap-3">
           <ShieldCheck className="w-6 h-6 text-brand shrink-0 mt-0.5" />
@@ -734,6 +743,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p className="text-xs text-text-secondary leading-relaxed">
             {t('settings.demo_modal_desc')}
           </p>
+          {sync.view.connected && (
+            <p className="text-xs text-text-secondary leading-relaxed" data-testid="demo-sync-note">
+              {t('settings.sync_off_note')}
+            </p>
+          )}
 
           {modalError && <ErrorNote message={modalError} />}
 
@@ -763,6 +777,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {t('settings.reset_modal_warning')}
             </span>
           </div>
+          {sync.view.connected && (
+            <p className="text-xs text-text-secondary leading-relaxed" data-testid="reset-sync-note">
+              {t('settings.sync_off_note')}
+            </p>
+          )}
 
           {modalError && <ErrorNote message={modalError} />}
 

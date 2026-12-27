@@ -61,6 +61,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // The sync endpoint must always hit the network: a cached answer would be a stale copy.
+  if (url.pathname.startsWith('/api/')) return;
+
   // Pages: network first, so a rebuilt app shows up the next time it opens. The cached
   // copy keeps Keroo working when the local server is not running.
   if (event.request.mode === 'navigate') {

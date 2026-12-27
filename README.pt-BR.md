@@ -147,13 +147,15 @@ Para pegar uma versão nova depois, rode `npm run app:update`. Ele roda `git pul
 ## Seus dados
 
 - Tudo fica no IndexedDB do navegador, via Dexie. A escolha de idioma e de tema também fica no `localStorage`.
-- Nada sai do aparelho. O Keroo não tem backend, contas nem analytics, e não faz nenhuma requisição de rede além de carregar os próprios arquivos.
+- Nada sai do aparelho, a não ser que você ligue a sincronização (abaixo). O Keroo não tem contas nem analytics e, por padrão, não faz nenhuma requisição de rede além de carregar os próprios arquivos.
 - Isso também quer dizer que o navegador guarda a única cópia. Limpar os dados do site, remover o navegador ou trocar de aparelho apaga tudo.
 - **Configurações → Backup e Restauração → Exportar backup** salva um arquivo `keroo-backup-AAAA-MM-DD.json` com as 14 tabelas.
 - **Restaurar de arquivo** confere se o arquivo é mesmo um backup do Keroo, mostra quando ele foi feito e quantos registros tem, e pede confirmação. Aí substitui todos os dados atuais numa única transação do banco: ou tudo é restaurado, ou nada muda.
 - O mesmo cartão mostra quanto espaço o Keroo está usando. No fim do onboarding, o Keroo também pede ao navegador para manter o armazenamento persistente (sem garantia; quem decide é o navegador).
 
 - **Configurações → Senha do app** liga uma senha que o Keroo pede quando abre e depois de 10 minutos sem uso. Só um hash PBKDF2-SHA-256 da senha, com sal, fica guardado, no `localStorage` deste navegador. Por isso ele não entra nos backups. A senha impede que outras pessoas que usam o computador abram o Keroo, mas não criptografa o banco de dados. Se você esquecer a senha, a tela de bloqueio pode apagar todos os dados do Keroo, para você recomeçar e restaurar um backup.
+
+- **Configurações → Sincronização entre aparelhos** (opcional, só quando o Keroo está hospedado na Vercel com um Blob store privado ligado ao projeto) mantém os mesmos dados em mais de um aparelho. O primeiro aparelho cria uma chave de 25 caracteres e envia uma cópia cifrada para o `/api/sync` da hospedagem; o outro aparelho digita a chave. O servidor só guarda um arquivo que ele não consegue ler. A sincronização troca cópias inteiras e foi feita para usar um aparelho de cada vez: se os dois mudarem antes de sincronizar, o Keroo para e pergunta qual lado fica, e o outro lado vai para uma cópia de segurança. A chave fica no `localStorage` deste navegador, então quem consegue abrir o Keroo no aparelho consegue ler a chave; guarde-a como uma senha.
 
 Exporte um backup com frequência e guarde em um lugar de confiança.
 

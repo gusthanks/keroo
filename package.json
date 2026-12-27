@@ -42,6 +42,7 @@
     "desktop:shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows/create-desktop-shortcut.ps1"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "clsx": "^2.1.1",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",

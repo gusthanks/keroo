@@ -547,7 +547,8 @@
     "lock_changed_msg": "Password changed.",
     "lock_disabled_msg": "The lock is off.",
     "backup_last_export": "Last backup exported on {date} ({days} days ago).",
-    "backup_never": "No backup exported from this device yet."
+    "backup_never": "No backup exported from this device yet.",
+    "sync_off_note": "Sync will be turned off on this device first, so the server copy is not replaced by this data."
   },
   "header": {
     "command_palette_title": "Search / Quick actions (Cmd+K or Ctrl+K)",
@@ -624,7 +625,98 @@
     "forgot_desc": "Keroo cannot recover the password. The only way back in is to erase all Keroo data in this browser and start again. After that, you can restore a backup file in Settings → Backup & Restore.",
     "erase_button": "Erase everything and start over",
     "erase_error": "Could not erase the data. Close other Keroo windows and try again.",
-    "button_title": "Lock Keroo now"
+    "button_title": "Lock Keroo now",
+    "forgot_sync_note": "If sync was on, it will be turned off in this browser. After starting again, type the sync key in Settings to get your data back."
+  },
+  "sync": {
+    "title": "Sync between devices",
+    "desc": "Keeps the same data on your phone and your computer. An encrypted copy stays on this Keroo's server, and only someone with the key can read it.",
+    "status": {
+      "off": "Off",
+      "synced": "Synced",
+      "pending": "Changes waiting to be sent",
+      "syncing": "Syncing",
+      "offline": "No connection",
+      "conflict": "Both devices changed",
+      "error": "Sync stopped"
+    },
+    "chip": {
+      "off": "Off",
+      "synced": "Synced",
+      "pending": "To send",
+      "syncing": "Syncing",
+      "offline": "Offline",
+      "conflict": "Conflict",
+      "error": "Error"
+    },
+    "chip_title": "Sync: {status}",
+    "last_sync": "Last checked with the server: {when}",
+    "local_changes_waiting": "This device has changes that have not been sent yet.",
+    "activate_btn": "Turn on for this device",
+    "join_btn": "I already have a key",
+    "activate_help": "Turn it on first on the device that already has your data: it makes the key and sends the first copy. On the other device, use I already have a key.",
+    "join_label": "Sync key",
+    "join_placeholder": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX",
+    "join_warning": "The data on this device will be replaced by the copy. What is here now is kept as a safety copy, and you can go back to it.",
+    "join_confirm_btn": "Connect and receive the data",
+    "key_title": "Your sync key",
+    "key_help": "Type this key on the other device, in Settings, Sync, I already have a key. Keep it safe: anyone with the key can read your data, and without it nobody can read the copy.",
+    "show_key_btn": "Show",
+    "hide_key_btn": "Hide",
+    "copy_key_btn": "Copy",
+    "key_copied": "Key copied.",
+    "sync_now_btn": "Sync now",
+    "disconnect_btn": "Turn off on this device",
+    "delete_remote_btn": "Delete the server copy",
+    "confirm_again": "Tap again to confirm",
+    "delete_remote_help": "Turning off on this device keeps the copy on the server. Deleting the copy turns sync off on every device. Either way, each device keeps its own data.",
+    "activated_msg": "Sync is on. The first copy has been sent.",
+    "joined_msg": "Connected. This device now shows the data from the copy.",
+    "disconnected_msg": "Sync is off on this device.",
+    "remote_deleted_msg": "Copy deleted from the server.",
+    "safety_title": "Safety copy",
+    "safety_holds": {
+      "this_device": "Kept on {when}: the data that was on this device before it was replaced.",
+      "other_device": "Kept on {when}: the other device's data that you chose not to use."
+    },
+    "safety_restore_btn": "Go back to that data",
+    "notice": {
+      "received": "This device received the newer data from the other device.",
+      "remote_deleted": "The server copy was deleted on another device. Sync was turned off here, and your data is still on this device.",
+      "safety_restored": "The data from the safety copy is back and will be sent to the server."
+    },
+    "notice_close": "Close notice",
+    "device": {
+      "mobile": "phone",
+      "desktop": "computer"
+    },
+    "conflict_title": "Both devices have changes",
+    "conflict_desc": "This device has changes that were not sent, and the other device sent changes in the meantime. Keroo does not merge the two by itself. Choose which one stays.",
+    "conflict_this": "This device",
+    "conflict_other": "Other device",
+    "conflict_side_detail": "{transactions} transactions, {accounts} accounts",
+    "conflict_changed_at": "Changed on {when}",
+    "conflict_when_unknown": "Change date unknown",
+    "conflict_safety_note": "The side you do not choose is kept as the safety copy, in Settings, and you can go back to it.",
+    "conflict_keep_local_btn": "Keep this device",
+    "conflict_keep_remote_btn": "Keep the other device",
+    "conflict_later_btn": "Decide later",
+    "conflict_banner": "Sync is stopped: both devices changed.",
+    "conflict_banner_btn": "Resolve",
+    "err": {
+      "INVALID_KEY": "That key is incomplete. It has 25 letters and numbers.",
+      "KEY_NOT_FOUND": "No copy was found with that key. Check the characters.",
+      "OTHER_KEY": "This Keroo already syncs with another key. Use I already have a key and type the key from the device that turned sync on.",
+      "NOT_CONFIGURED": "This Keroo address has nowhere to keep the copy yet. Sync needs a storage connected to the project.",
+      "OFFLINE": "No connection to the server. Try again when you are back online.",
+      "SERVER": "The server did not answer as expected. Try again in a few minutes.",
+      "TOO_LARGE": "The data is larger than sync accepts (4 MB).",
+      "DECRYPT_FAILED": "The copy could not be read with this key.",
+      "BAD_SNAPSHOT": "The server copy is in a format this Keroo does not understand. Update the app on both devices.",
+      "CRYPTO_UNAVAILABLE": "This browser blocks encryption at this address. Open Keroo over HTTPS.",
+      "NOTHING_TO_SEND": "Finish the first-time setup before turning sync on.",
+      "GENERIC": "That did not work. Try again."
+    }
   },
   "insights": {
     "delivery_spike": {

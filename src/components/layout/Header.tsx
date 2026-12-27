@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import type { KerooMood, SupportedCurrency, SupportedTheme } from '../../types';
 import { Badge } from '../common/Badge';
 import { KerooMascot } from '../keroo/KerooMascot';
+import { SyncIndicator } from '../sync/SyncIndicator';
 
 export interface HeaderProps {
   title: string;
@@ -16,6 +17,8 @@ export interface HeaderProps {
   onOpenCommandPalette?: () => void;
   /** Locks the app right away; the button only shows when the app lock is on. */
   onLock?: () => void;
+  /** Opens the sync settings; the sync chip only shows while sync is on. */
+  onOpenSync?: () => void;
   className?: string;
 }
 
@@ -40,6 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   onOpenCommandPalette,
   onLock,
+  onOpenSync,
   className = '',
 }) => {
   const { t } = useTranslation();
@@ -102,6 +106,9 @@ export const Header: React.FC<HeaderProps> = ({
           <Coins className="w-3 h-3 text-coin" />
           {currency}
         </span>
+
+        {/* Sync state (only while sync is on) */}
+        <SyncIndicator onOpen={onOpenSync} />
 
         {/* Lock Button (only when a password is set) */}
         {onLock && (

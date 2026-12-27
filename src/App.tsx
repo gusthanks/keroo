@@ -21,6 +21,7 @@ import {
   type ViewId,
 } from './components/layout';
 import { AppLockGate, useAppLock } from './components/lock';
+import { SyncProvider } from './components/sync';
 import { CommandPalette } from './components/command';
 import { Modal } from './components/common/Modal';
 import { Input } from './components/common/Input';
@@ -538,7 +539,9 @@ export const App: React.FC = () => {
   return (
     <I18nProvider>
       <AppLockGate>
-        <MainAppContent />
+        <SyncProvider>
+          <MainAppContent />
+        </SyncProvider>
       </AppLockGate>
     </I18nProvider>
   );

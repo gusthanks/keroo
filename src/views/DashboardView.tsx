@@ -52,6 +52,8 @@ import {
 } from 'lucide-react';
 import type { ViewId } from '../components/layout/Sidebar';
 import { evaluateBackupReminder, readLastBackupAt } from '../core/backup';
+import { balanceEffectCents } from '../db/ledger';
+import { useSync } from '../components/sync';
 
 export interface DashboardViewProps {
   onNavigate?: (view: ViewId) => void;
@@ -291,7 +293,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // The browser holds the only copy of the data: nudge for an export once there is
   // something to lose and no backup in the last week. Read once per visit to the page.
   const backupReminder = useMemo(() => evaluateBackupReminder(readLastBackupAt()), []);
-  const showBackupReminder = backupReminder.due && transactions.length > 0;
+  // With sync on, another device and the server hold copies too, so the nudge stays quiet.
+  const { view: syncView } = useSync();
+  const showBackupReminder = backupReminder.due && transactions.length > 0 && !syncView.connected;
 
   return (
     <div className="space-y-6">
@@ -620,7 +624,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </thead>
               <tbody className="divide-y divide-border-subtle/50">
                 {transactions.map((tx) => {
-                  const isIncome = tx.type === 'income';
+                  // A transfer has two rows: money leaves one account and enters the other.
+                  const effect = balanceEffectCents(tx);
+                  const isIncome = tx.type === 'income' || (effect !== null && effect > 0);
                   const catName = tx.categoryId
                     ? categoryMap.get(tx.categoryId) || t('common.category_general')
                     : tx.type === 'transfer'

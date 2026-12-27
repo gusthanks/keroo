@@ -113,6 +113,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ record, onUnlock, onEras
               <div className="space-y-1">
                 <p className="font-semibold">{t('lock.forgot_title')}</p>
                 <p className="leading-relaxed">{t('lock.forgot_desc')}</p>
+                <p className="leading-relaxed">{t('lock.forgot_sync_note')}</p>
               </div>
             </div>
             {eraseError && (

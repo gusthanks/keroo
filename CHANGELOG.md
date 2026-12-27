@@ -14,11 +14,18 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 - **Remove a bill.** Every bill on the radar has a two-tap remove button. Payments already recorded stay in the ledger.
 - **Backup reminder.** Keroo records when this browser last exported a backup (`localStorage`, key `keroo_last_backup_at`). Settings shows the date, and the Dashboard shows a reminder when there are transactions and no export in the last 7 days.
 - `src/db/ledger.ts` holds the atomic ledger corrections (`updateTransaction`, `deleteTransaction`, `createTransfer`).
+- **Optional sync between devices (Vercel deployments only).** Settings has a "Sync between devices" card. The first device makes a 25-character sync key and uploads an encrypted snapshot of the database to the deployment's `/api/sync` endpoint (`api/sync.js`, a Vercel Function on a private Vercel Blob store connected to the project). Another device types the key and receives the data. The key never leaves the browser: the server stores one opaque AES-GCM file and only sees a token derived from the key.
+  - Changes go up about 3 seconds after the last edit and when Keroo leaves the screen. A device looks for a newer copy when Keroo opens, comes back to the front, goes back online, and every 10 minutes while it stays open.
+  - Sync replaces whole snapshots; it does not merge rows. When both devices changed since they last agreed, nothing is overwritten: a dialog shows both sides and asks which one stays. Whatever a sync replaces is kept in a one-slot safety copy that Settings can put back.
+  - One deployment serves one sync key (the first key that uploads owns it). Reset, loading demo data and the "forgot password" erase turn sync off on that device first, so emptied data never replaces the server copy.
+  - Without the endpoint (GitHub Pages, `npm run app`, any static host) or without a store, the card says so and Keroo stays local-only. Nothing is sent anywhere unless sync is turned on.
+  - A header chip shows the sync state while sync is on.
 
 ### Fixed
 
 - **Offline right after the first visit.** The service worker only precached the page shell, so the JS and CSS were cached on a later online visit and Keroo opened blank if the device was offline before that. The build now writes its hashed JS and CSS file names into `dist/sw.js` (`kerooServiceWorkerPrecache` in `vite.config.ts`) and they are precached on install. The cache name carries a build suffix, so each build replaces the previous cache.
 - Paying a bill from the bills screen wrote a ledger note in Portuguese regardless of the language. It now uses the same dictionary text as the Dashboard.
+- The Dashboard's latest transactions showed both rows of a transfer as money out. The row on the receiving account now shows as money in.
 
 ### Security
 
