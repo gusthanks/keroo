@@ -1,13 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isLeapYear,
-  getDaysInMonth,
-  clampDayToMonth,
-  formatYearMonth,
-  formatISODate,
-  parseISODate,
-  parseYearMonth,
-  addMonths,
   getStatementMonthForPurchase,
   getStatementDueDate,
   allocateInstallmentCents,
@@ -17,90 +9,6 @@ import {
 } from '../core/installments';
 
 describe('Credit Card Installment Engine (src/core/installments.ts)', () => {
-  describe('Month-End Date Clamping & Leap Year Utilities', () => {
-    it('identifies leap years accurately', () => {
-      expect(isLeapYear(2020)).toBe(true);
-      expect(isLeapYear(2024)).toBe(true);
-      expect(isLeapYear(2028)).toBe(true);
-      expect(isLeapYear(2000)).toBe(true); // divisible by 400
-
-      expect(isLeapYear(2021)).toBe(false);
-      expect(isLeapYear(2022)).toBe(false);
-      expect(isLeapYear(2023)).toBe(false);
-      expect(isLeapYear(2025)).toBe(false);
-      expect(isLeapYear(2026)).toBe(false);
-      expect(isLeapYear(1900)).toBe(false); // century not div by 400
-
-      expect(() => isLeapYear(2024.5)).toThrow(TypeError);
-    });
-
-    it('returns exact days in month for all 12 months including February leap/non-leap', () => {
-      // 31-day months: Jan(1), Mar(3), May(5), Jul(7), Aug(8), Oct(10), Dec(12)
-      expect(getDaysInMonth(2026, 1)).toBe(31);
-      expect(getDaysInMonth(2026, 3)).toBe(31);
-      expect(getDaysInMonth(2026, 5)).toBe(31);
-      expect(getDaysInMonth(2026, 7)).toBe(31);
-      expect(getDaysInMonth(2026, 8)).toBe(31);
-      expect(getDaysInMonth(2026, 10)).toBe(31);
-      expect(getDaysInMonth(2026, 12)).toBe(31);
-
-      // 30-day months: Apr(4), Jun(6), Sep(9), Nov(11)
-      expect(getDaysInMonth(2026, 4)).toBe(30);
-      expect(getDaysInMonth(2026, 6)).toBe(30);
-      expect(getDaysInMonth(2026, 9)).toBe(30);
-      expect(getDaysInMonth(2026, 11)).toBe(30);
-
-      // February: 28 in non-leap, 29 in leap
-      expect(getDaysInMonth(2025, 2)).toBe(28);
-      expect(getDaysInMonth(2026, 2)).toBe(28);
-      expect(getDaysInMonth(2027, 2)).toBe(28);
-      expect(getDaysInMonth(2024, 2)).toBe(29);
-      expect(getDaysInMonth(2028, 2)).toBe(29);
-
-      expect(() => getDaysInMonth(2026, 0)).toThrow(RangeError);
-      expect(() => getDaysInMonth(2026, 13)).toThrow(RangeError);
-    });
-
-    it('clamps target day D to min(D, daysInMonth(Y, M)) (Invariant 5)', () => {
-      // Day 31 clamped in 30-day month (April)
-      expect(clampDayToMonth(2026, 4, 31)).toBe(30);
-      expect(clampDayToMonth(2026, 4, 30)).toBe(30);
-      expect(clampDayToMonth(2026, 4, 15)).toBe(15);
-
-      // Day 31 clamped in February non-leap (2026) -> 28
-      expect(clampDayToMonth(2026, 2, 31)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 30)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 29)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 28)).toBe(28);
-
-      // Day 31 clamped in February leap (2024) -> 29
-      expect(clampDayToMonth(2024, 2, 31)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 30)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 29)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 28)).toBe(28);
-
-      // 31-day month: preserved
-      expect(clampDayToMonth(2026, 1, 31)).toBe(31);
-      expect(clampDayToMonth(2026, 3, 31)).toBe(31);
-    });
-
-    it('formats and parses ISO dates and YearMonths with zero distortion', () => {
-      expect(formatISODate(2026, 2, 31)).toBe('2026-02-28');
-      expect(formatISODate(2024, 2, 31)).toBe('2024-02-29');
-      expect(formatISODate(2026, 10, 16)).toBe('2026-10-16');
-
-      expect(formatYearMonth(2026, 5)).toBe('2026-05');
-      expect(formatYearMonth(2026, 12)).toBe('2026-12');
-
-      expect(parseISODate('2026-10-16')).toEqual({ year: 2026, month: 10, day: 16 });
-      expect(parseYearMonth('2026-10')).toEqual({ year: 2026, month: 10 });
-
-      expect(addMonths(2026, 10, 1)).toEqual({ year: 2026, month: 11 });
-      expect(addMonths(2026, 10, 3)).toEqual({ year: 2027, month: 1 });
-      expect(addMonths(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
-      expect(addMonths(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
-    });
-  });
 
   describe('First-Installment Cent Remainder Allocation (Invariant 2)', () => {
     it('allocates remainder strictly to 1st installment: R$ 100,00 in 3x = 3334, 3333, 3333', () => {
@@ -397,12 +305,5 @@ describe('Credit Card Installment Engine (src/core/installments.ts)', () => {
       expect(plan.installments.every((i) => i.interestCents >= 0)).toBe(true);
     });
 
-    it('parseISODate rejects impossible months and days with RangeError', () => {
-      expect(() => parseISODate('2026-13-01')).toThrow(RangeError);
-      expect(() => parseISODate('2026-00-10')).toThrow(RangeError);
-      expect(() => parseISODate('2026-02-30')).toThrow(RangeError);
-      expect(() => parseISODate('2026-04-31')).toThrow(RangeError);
-      expect(parseISODate('2028-02-29')).toEqual({ year: 2028, month: 2, day: 29 });
-    });
   });
 });

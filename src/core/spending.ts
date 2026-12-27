@@ -5,7 +5,7 @@
  * everything else counts on its own date. Pure functions, integer cents only.
  */
 import type { Cents, ISODate, InstallmentPlan, RecurringBill, Transaction, YearMonth } from '../types';
-import { addMonths, formatISODate, formatYearMonth, getDaysInMonth, parseYearMonth } from './installments';
+import { addMonths, formatISODate, formatYearMonth, getDaysInMonth, parseYearMonth } from './dates';
 import { advanceNextDueDate } from './subscriptions';
 
 export interface SpendingEntry {

@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseISODateToUTC,
-  getCalendarDayDifference,
-  addDaysToISODate,
   getCadenceMonthDelta,
   advanceNextDueDate,
   getCadenceCyclesPerYear,
@@ -16,21 +13,7 @@ import { billCycles } from './helpers';
 import type { RecurringBill } from '../types';
 
 describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.ts)', () => {
-  describe('Date Arithmetic & Cadence Delta Utilities', () => {
-    it('parses ISODate to UTC Date and computes exact calendar day difference', () => {
-      const utc = parseISODateToUTC('2026-10-16');
-      expect(utc.getUTCFullYear()).toBe(2026);
-      expect(utc.getUTCMonth()).toBe(9);
-      expect(utc.getUTCDate()).toBe(16);
-
-      expect(getCalendarDayDifference('2026-10-16', '2026-10-16')).toBe(0);
-      expect(getCalendarDayDifference('2026-10-16', '2026-10-20')).toBe(4);
-      expect(getCalendarDayDifference('2026-10-16', '2026-10-10')).toBe(-6);
-
-      expect(addDaysToISODate('2026-10-16', 5)).toBe('2026-10-21');
-      expect(addDaysToISODate('2026-10-31', 1)).toBe('2026-11-01');
-    });
-
+  describe('Cadence Delta', () => {
     it('returns exact cadence month deltas', () => {
       expect(getCadenceMonthDelta('monthly')).toBe(1);
       expect(getCadenceMonthDelta('bimonthly')).toBe(2);

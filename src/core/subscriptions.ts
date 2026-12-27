@@ -18,11 +18,13 @@ import type {
 } from '../types';
 import { assertIntegerCents, assertPositiveCents } from './currency';
 import {
+  addDaysISO,
+  addMonths,
   clampDayToMonth,
+  diffCalendarDays,
   formatISODate,
   parseISODate,
-  addMonths,
-} from './installments';
+} from './dates';
 
 // ============================================================================
 // Types
@@ -33,44 +35,6 @@ export interface AnnualCommitmentSummary {
   totalMonthlyEquivalentCents: Cents;
   activeCount: number;
   byCadenceCount: Record<SubscriptionCadence, number>;
-}
-
-// ============================================================================
-// Date Arithmetic & Day Difference
-// ============================================================================
-
-/**
- * Parses an ISODate ('YYYY-MM-DD') into a UTC Date object at midnight.
- * Avoids any local timezone/DST offset distortion.
- */
-export function parseISODateToUTC(dateStr: ISODate): Date {
-  const { year, month, day } = parseISODate(dateStr);
-  return new Date(Date.UTC(year, month - 1, day));
-}
-
-/**
- * Calculates calendar day difference (toDate - fromDate).
- * Positive: toDate is in the future.
- * Zero: same calendar day.
- * Negative: toDate is in the past.
- */
-export function getCalendarDayDifference(fromDate: ISODate, toDate: ISODate): number {
-  const t1 = parseISODateToUTC(fromDate).getTime();
-  const t2 = parseISODateToUTC(toDate).getTime();
-  const msPerDay = 86400000;
-  return Math.round((t2 - t1) / msPerDay);
-}
-
-/**
- * Adds an integer number of calendar days to an ISODate.
- */
-export function addDaysToISODate(dateStr: ISODate, days: number): ISODate {
-  const date = parseISODateToUTC(dateStr);
-  date.setUTCDate(date.getUTCDate() + days);
-  const y = date.getUTCFullYear();
-  const m = date.getUTCMonth() + 1;
-  const d = date.getUTCDate();
-  return formatISODate(y, m, d);
 }
 
 // ============================================================================
@@ -124,10 +88,10 @@ export function advanceNextDueDate(
   }
 
   if (cadence === 'weekly') {
-    return addDaysToISODate(currentDueDate, 7);
+    return addDaysISO(currentDueDate, 7);
   }
   if (cadence === 'biweekly') {
-    return addDaysToISODate(currentDueDate, 14);
+    return addDaysISO(currentDueDate, 14);
   }
 
   const { year, month } = parseISODate(currentDueDate);
@@ -249,7 +213,7 @@ export function evaluateSubscriptionStatus(
     return 'PAID_OK';
   }
 
-  const diffDays = getCalendarDayDifference(currentDate, params.nextDueDate);
+  const diffDays = diffCalendarDays(currentDate, params.nextDueDate);
 
   // A stored PAID_OK is cycle-aware: it only holds while the next cycle has not
   // yet entered the 3-day radar window. Once it is due soon / today / overdue,

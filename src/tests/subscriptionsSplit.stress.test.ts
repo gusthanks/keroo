@@ -15,8 +15,6 @@ import {
   advanceNextDueDate,
   evaluateSubscriptionStatus,
   recordBillPayment,
-  getCalendarDayDifference,
-  addDaysToISODate,
 } from '../core/subscriptions';
 import {
   split50_50,
@@ -167,12 +165,6 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       expect(advanceNextDueDate('2026-04-30', 'monthly', 31)).toBe('2026-05-31');
     });
 
-    it('verifies day arithmetic utilities across month and year boundaries', () => {
-      expect(getCalendarDayDifference('2026-02-28', '2026-03-01')).toBe(1);
-      expect(getCalendarDayDifference('2026-12-31', '2027-01-01')).toBe(1);
-      expect(addDaysToISODate('2026-02-28', 1)).toBe('2026-03-01');
-      expect(addDaysToISODate('2028-02-28', 1)).toBe('2028-02-29'); // Leap day
-    });
   });
 
   // ==========================================================================

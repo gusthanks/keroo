@@ -4,16 +4,12 @@
  * Stress tests for the credit card installment engine (src/core/installments.ts):
  * 1. Cent conservation over 10,000 seeded-random inputs plus edge cases:
  *    sum(I_k) === A, with the remainder on the 1st installment.
- * 2. Month-end closing-day clamping from 2024 (leap year) through 2027.
- * 3. Statement closing cutoff mapping and due-date computation.
- * 4. Tabela Price (French amortization) and flat surcharge in exact integer cents.
+ * 2. Statement closing cutoff mapping and due-date computation.
+ * 3. Tabela Price (French amortization) and flat surcharge in exact integer cents.
  */
 
 import { describe, it, expect } from 'vitest';
 import {
-  isLeapYear,
-  getDaysInMonth,
-  clampDayToMonth,
   getStatementMonthForPurchase,
   getStatementDueDate,
   allocateInstallmentCents,
@@ -172,75 +168,7 @@ describe('Installments engine stress tests', () => {
   });
 
   // =========================================================================
-  // 2. Month-End Date Clamping (4 Consecutive Years 2024-2027)
-  // =========================================================================
-  describe('Month-End Date Clamping Invariant (2024 Leap Year to 2027 Non-Leap)', () => {
-    it('verifies February closing day 31 clamps to exactly 29 in 2024 and 28 in 2025/2026/2027', () => {
-      // 2024 is a leap year (366 days, Feb has 29 days)
-      expect(isLeapYear(2024)).toBe(true);
-      expect(getDaysInMonth(2024, 2)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 31)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 30)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 29)).toBe(29);
-      expect(clampDayToMonth(2024, 2, 28)).toBe(28);
-
-      // 2025 is a non-leap year (365 days, Feb has 28 days)
-      expect(isLeapYear(2025)).toBe(false);
-      expect(getDaysInMonth(2025, 2)).toBe(28);
-      expect(clampDayToMonth(2025, 2, 31)).toBe(28);
-      expect(clampDayToMonth(2025, 2, 30)).toBe(28);
-      expect(clampDayToMonth(2025, 2, 29)).toBe(28);
-      expect(clampDayToMonth(2025, 2, 28)).toBe(28);
-
-      // 2026 is a non-leap year (365 days, Feb has 28 days)
-      expect(isLeapYear(2026)).toBe(false);
-      expect(getDaysInMonth(2026, 2)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 31)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 30)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 29)).toBe(28);
-      expect(clampDayToMonth(2026, 2, 28)).toBe(28);
-
-      // 2027 is a non-leap year (365 days, Feb has 28 days)
-      expect(isLeapYear(2027)).toBe(false);
-      expect(getDaysInMonth(2027, 2)).toBe(28);
-      expect(clampDayToMonth(2027, 2, 31)).toBe(28);
-      expect(clampDayToMonth(2027, 2, 30)).toBe(28);
-      expect(clampDayToMonth(2027, 2, 29)).toBe(28);
-      expect(clampDayToMonth(2027, 2, 28)).toBe(28);
-    });
-
-    it('verifies closing day 31 across all 48 months of 2024-2027 yields exact month length', () => {
-      const years = [2024, 2025, 2026, 2027];
-      const thirtyDayMonths = [4, 6, 9, 11];
-      const thirtyOneDayMonths = [1, 3, 5, 7, 8, 10, 12];
-
-      for (const y of years) {
-        for (let m = 1; m <= 12; m++) {
-          const clamped = clampDayToMonth(y, m, 31);
-          if (m === 2) {
-            expect(clamped).toBe(y === 2024 ? 29 : 28);
-          } else if (thirtyDayMonths.includes(m)) {
-            expect(clamped).toBe(30);
-          } else if (thirtyOneDayMonths.includes(m)) {
-            expect(clamped).toBe(31);
-          }
-        }
-      }
-    });
-
-    it('verifies days 1 through 28 are never clamped across all 48 months', () => {
-      for (const y of [2024, 2025, 2026, 2027]) {
-        for (let m = 1; m <= 12; m++) {
-          for (let d = 1; d <= 28; d++) {
-            expect(clampDayToMonth(y, m, d)).toBe(d);
-          }
-        }
-      }
-    });
-  });
-
-  // =========================================================================
-  // 3. Statement Closing Cutoff Mapping
+  // 2. Statement Closing Cutoff Mapping
   // =========================================================================
   describe('Statement Closing Cutoff Mapping Invariant', () => {
     it('verifies purchase on closing day vs 1 day after maps to consecutive statement billing cycles', () => {
@@ -336,7 +264,7 @@ describe('Installments engine stress tests', () => {
   });
 
   // =========================================================================
-  // 4. Tabela Price Compound Interest Engine Precision
+  // 3. Tabela Price Compound Interest Engine Precision
   // =========================================================================
   describe('Tabela Price French Amortization Invariant', () => {
     it('verifies compound monthly interest always yields exact integer cents with principal payoff conservation', () => {

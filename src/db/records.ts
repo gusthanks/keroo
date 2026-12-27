@@ -15,8 +15,9 @@ import type {
   SupportedCurrency,
   Transaction,
 } from '../types';
-import { createInstallmentPlan, addMonths, formatISODate, parseISODate } from '../core/installments';
-import { addDaysToISODate, getCadenceMonthDelta } from '../core/subscriptions';
+import { addDaysISO, addMonths, formatISODate, parseISODate } from '../core/dates';
+import { createInstallmentPlan } from '../core/installments';
+import { getCadenceMonthDelta } from '../core/subscriptions';
 import en from '../i18n/en-US.json';
 import pt from '../i18n/pt-BR.json';
 import { LedgerError, deleteTransaction, isPlainTransaction, updateTransaction } from './ledger';
@@ -159,8 +160,8 @@ async function removePlan(db: KerooDatabase, planId: string): Promise<void> {
 
 /** The due date one cycle before `due`, keeping the bill's anchor day. */
 function previousDueDate(bill: RecurringBill): ISODate {
-  if (bill.cadence === 'weekly') return addDaysToISODate(bill.nextDueDate, -7);
-  if (bill.cadence === 'biweekly') return addDaysToISODate(bill.nextDueDate, -14);
+  if (bill.cadence === 'weekly') return addDaysISO(bill.nextDueDate, -7);
+  if (bill.cadence === 'biweekly') return addDaysISO(bill.nextDueDate, -14);
   const { year, month } = parseISODate(bill.nextDueDate);
   const back = addMonths(year, month, -getCadenceMonthDelta(bill.cadence));
   return formatISODate(back.year, back.month, bill.anchorDay);

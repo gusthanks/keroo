@@ -12,10 +12,9 @@ import {
   evaluateSubscriptionStatus,
   recordBillPayment,
   snoozeBillReminder,
-  addDaysToISODate,
 } from '../core/subscriptions';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
-import { getLocalTodayISO, formatDateForLocale, splitISODate } from '../core/dates';
+import { addDaysISO, getLocalTodayISO, formatDateForLocale, splitISODate } from '../core/dates';
 import { BILL_CADENCES, BILL_STATUS_VARIANT, getCurrencySymbol } from '../core/accountForms';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
@@ -176,7 +175,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
     setActionError(null);
     setBusyBillId(billId);
     try {
-      const updated = snoozeBillReminder(bill, addDaysToISODate(today, 1));
+      const updated = snoozeBillReminder(bill, addDaysISO(today, 1));
       await db.recurring_bills.put(updated);
     } catch (err: any) {
       setActionError(err?.message || t('subscriptions.err_snooze'));
