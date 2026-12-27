@@ -190,10 +190,6 @@ export interface AutoRule {
 }
 
 // Short aliases kept for docs/DATABASE_SCHEMA.md naming.
-export type RuleField = AutoRuleConditionField;
-export type RuleOperator = AutoRuleOperator;
-export type RuleCondition = AutoRuleCondition;
-export type RuleAction = AutoRuleAction;
 
 // ==========================================
 // 6. Credit Card Installment Plan Entity (1x-24x)
@@ -347,7 +343,6 @@ export interface KerooPetState {
 }
 
 // Alias for compatibility with docs/DATABASE_SCHEMA.md
-export type KerooState = KerooPetState;
 
 // ==========================================
 // 11. User Preferences & Global Settings (Singleton)

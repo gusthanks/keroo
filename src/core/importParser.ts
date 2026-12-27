@@ -336,10 +336,6 @@ export function parseAmountToCents(
 
 export type DateFormatPattern = 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'MM/DD/YYYY';
 
-export function detectDateFormat(sampleDates: string[]): DateFormatPattern {
-  return detectDateFormatDetailed(sampleDates).format;
-}
-
 /**
  * Scans EVERY sample (callers pass all data rows, not a window).
  * `ambiguous` is true when no sample proves the day/month order (all parts <= 12)

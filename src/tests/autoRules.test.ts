@@ -1,13 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   applyAutoRules,
-  suggestRuleFromTransaction,
-  cleanPayeeName,
-  computeImportHash,
-  computeImportHashSync,
   buildCanonicalTransactionString,
   filterDuplicateTransactions,
   computeDedupHashSync,
+  sha256Sync,
   normalizeText,
   evaluateCondition,
   evaluateRuleMatches,
@@ -256,49 +253,6 @@ describe('Auto-Categorization Rules & Deduplication Engine (src/core/autoRules.t
     });
   });
 
-  describe('Rule Suggestion Heuristic & Payee Cleaning', () => {
-    it('cleans Brazilian bank statement prefixes, gateways, and terminal codes', () => {
-      expect(cleanPayeeName('PAG*PadariaEstrela 01/03 SAO PAULO')).toBe('PadariaEstrela');
-      expect(cleanPayeeName('COMPRA CARTAO - IFOOD *RESTAURANTE')).toBe('IFOOD RESTAURANTE');
-      expect(cleanPayeeName('PIX TRANSF CAMILA 12345')).toBe('CAMILA');
-      expect(cleanPayeeName('PAGTO*PostoShell SP')).toBe('PostoShell');
-      expect(cleanPayeeName('UBER *TRIP 98214 HELP.UBER.COM')).toBe('UBER TRIP');
-      expect(cleanPayeeName('')).toBe('');
-    });
-
-    it('strips TED/DOC/TBI only as whole tokens (regression)', () => {
-      expect(cleanPayeeName('TED JOAO SILVA')).toBe('JOAO SILVA');
-      expect(cleanPayeeName('DOC MARIA')).toBe('MARIA');
-      expect(cleanPayeeName('DOCERIA DA ANA')).toBe('DOCERIA DA ANA');
-      expect(cleanPayeeName('TEDESCO MATERIAIS')).toBe('TEDESCO MATERIAIS');
-      expect(cleanPayeeName('TBIRA LANCHES')).toBe('TBIRA LANCHES');
-    });
-
-    it('keeps the merchant label when stripping domains (regression)', () => {
-      expect(cleanPayeeName('AMAZON.COM.BR')).toBe('AMAZON');
-      expect(cleanPayeeName('NETFLIX.COM')).toBe('NETFLIX');
-      expect(cleanPayeeName('UBER *TRIP 98214 HELP.UBER.COM')).toBe('UBER TRIP');
-    });
-
-    it('suggested CONTAINS rule always matches the original payee (round-trip regression)', () => {
-      const payees = [
-        'PAG*MercadinhoDaVila 01/01',
-        'COMPRA CARTAO - IFOOD *RESTAURANTE',
-        'AMAZON.COM.BR',
-        'UBER *TRIP 98214 HELP.UBER.COM',
-        'PADARIA 123456 ESTRELA',
-        'Açougue São João SP',
-        'TED JOAO SILVA',
-      ];
-      for (const payee of payees) {
-        const tx: DraftTransaction = { date: '2026-10-16', amountCents: 1000, payee, categoryId: 'cat_x' };
-        const rule = suggestRuleFromTransaction(tx);
-        expect(String(rule.conditions[0].value).trim().length).toBeGreaterThan(0);
-        expect(evaluateCondition(tx, rule.conditions[0])).toBe(true);
-      }
-    });
-  });
-
   describe('Condition evaluation edge cases', () => {
     const tx: DraftTransaction = { date: '2026-10-16', amountCents: 1000, payee: 'Padaria Estrela' };
 
@@ -314,43 +268,6 @@ describe('Auto-Categorization Rules & Deduplication Engine (src/core/autoRules.t
       expect(evaluateCondition({ ...tx, payee: 'PAG*Padaria-Estrela 01/01' }, { field: 'payee', operator: 'CONTAINS', value: 'padaria estrela' })).toBe(true);
       expect(evaluateCondition({ ...tx, payee: 'Açougue São João' }, { field: 'payee', operator: 'STARTS_WITH', value: 'ACOUGUE SAO' })).toBe(true);
     });
-
-    it('generates DraftAutoRule from a transaction', () => {
-      const tx: Transaction = {
-        id: 'tx_1',
-        accountId: 'acc_1',
-        date: '2026-10-16',
-        amountCents: 4500,
-        type: 'expense',
-        categoryId: 'cat_groceries',
-        payee: 'PAG*MercadinhoDaVila 01/01',
-        notes: '',
-        status: 'cleared',
-        createdAt: '2026-10-16T12:00:00Z',
-        updatedAt: '2026-10-16T12:00:00Z',
-      };
-
-      const suggestion = suggestRuleFromTransaction(tx);
-
-      expect(suggestion.name).toBe('Auto: MercadinhoDaVila');
-      expect(suggestion.isActive).toBe(true);
-      expect(suggestion.conditions).toHaveLength(1);
-      expect(suggestion.conditions[0]).toEqual({
-        field: 'payee',
-        operator: 'CONTAINS',
-        value: 'MercadinhoDaVila',
-      });
-
-      // Actions: category + payee normalization
-      expect(suggestion.actions).toContainEqual({
-        field: 'categoryId',
-        value: 'cat_groceries',
-      });
-      expect(suggestion.actions).toContainEqual({
-        field: 'payee',
-        value: 'MercadinhoDaVila',
-      });
-    });
   });
 
   describe('Deterministic SHA-256 Deduplication Hashing', () => {
@@ -364,23 +281,17 @@ describe('Auto-Categorization Rules & Deduplication Engine (src/core/autoRules.t
       expect(canonical).toBe('2026-10-16|1250|uber *trip|sao paulo');
     });
 
-    it('produces identical 64-char lowercase hex digest between sync and async implementations', async () => {
-      const date = '2026-10-16';
-      const amount = 1050;
-      const payee = 'Uber *Trip';
-      const memo = 'Viagem';
-
-      const syncHash = computeImportHashSync(date, amount, payee, memo);
-      const asyncHash = await computeImportHash(date, amount, payee, memo);
-
-      expect(syncHash).toHaveLength(64);
-      expect(syncHash).toMatch(/^[0-9a-f]{64}$/);
-      expect(syncHash).toBe(asyncHash);
+    it('sha256Sync matches the platform SHA-256', async () => {
+      for (const text of ['', 'abc', '2026-10-16|1050|uber *trip|viagem', 'x'.repeat(200)]) {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        const expected = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+        expect(sha256Sync(text)).toBe(expected);
+      }
     });
 
     it('generates consistent hashes for equivalent transactions across runs', () => {
-      const hash1 = computeImportHashSync('2026-10-16', 5000, 'Padaria');
-      const hash2 = computeImportHashSync('2026-10-16', 5000, 'padaria  ');
+      const hash1 = computeDedupHashSync({ date: '2026-10-16', amountCents: 5000, payee: 'Padaria' });
+      const hash2 = computeDedupHashSync({ date: '2026-10-16', amountCents: 5000, payee: 'padaria  ' });
       expect(hash1).toBe(hash2);
     });
   });

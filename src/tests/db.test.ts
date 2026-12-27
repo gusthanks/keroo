@@ -3,8 +3,6 @@ import { KerooDatabase, KEROO_DB_SCHEMA_V1 } from '../db';
 import {
   seedCleanSlate,
   seedDemoData,
-  resetToCleanSlate,
-  loadDemoData,
   CLEAN_SLATE_SEED_CATEGORIES,
 } from '../db/seed';
 import { addDaysISO, getLocalTodayISO } from '../core/dates';
@@ -111,7 +109,7 @@ describe('KerooDatabase Architecture & Schema (Stage 2)', () => {
       expect(mascot?.lastMoodReason).toContain('financial journey');
     });
 
-    it('resetToCleanSlate clears any preexisting data and re-seeds cleanly', async () => {
+    it('seedCleanSlate clears any preexisting data and re-seeds cleanly', async () => {
       // First put dummy data
       await db.accounts.add({
         id: 'acc_dummy',
@@ -126,7 +124,7 @@ describe('KerooDatabase Architecture & Schema (Stage 2)', () => {
       });
       expect(await db.accounts.count()).toBe(1);
 
-      await resetToCleanSlate(db, 'pt-BR', 'BRL', 'Keroo');
+      await seedCleanSlate(db, 'pt-BR', 'BRL', 'Keroo');
 
       // Accounts must be wiped clean
       expect(await db.accounts.count()).toBe(0);
@@ -333,11 +331,11 @@ describe('KerooDatabase Architecture & Schema (Stage 2)', () => {
       expect((await db.keroo_state.get('current'))?.nickname).toBe('Before');
     });
 
-    it('loadDemoData replaces current data and sets demo state', async () => {
+    it('seedDemoData replaces current data and sets demo state', async () => {
       await seedCleanSlate(db);
       expect(await db.accounts.count()).toBe(0);
 
-      await loadDemoData(db, 'en-US', 'USD', 'Keroo');
+      await seedDemoData(db, 'en-US', 'USD', 'Keroo');
       expect(await db.accounts.count()).toBe(3);
 
       const checking = await db.accounts.get('acc_nubank_conta');

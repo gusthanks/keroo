@@ -5,7 +5,6 @@ import {
   parseOfx,
   parseAmountToCents,
   detectDelimiter,
-  detectDateFormat,
   parseDate,
   parseOfxDate,
   detectDecimalStyle,
@@ -80,12 +79,12 @@ describe('Bank Statement Import Parser (src/core/importParser.ts)', () => {
 
   describe('Date Parsing & Auto-Detection', () => {
     it('detects DD/MM/YYYY pattern when days exceed 12', () => {
-      const detected = detectDateFormat(['15/10/2026', '22/10/2026', '05/10/2026']);
+      const detected = detectDateFormatDetailed(['15/10/2026', '22/10/2026', '05/10/2026']).format;
       expect(detected).toBe('DD/MM/YYYY');
     });
 
     it('detects MM/DD/YYYY pattern when months exceed 12', () => {
-      const detected = detectDateFormat(['10/15/2026', '10/22/2026', '10/05/2026']);
+      const detected = detectDateFormatDetailed(['10/15/2026', '10/22/2026', '10/05/2026']).format;
       expect(detected).toBe('MM/DD/YYYY');
     });
 

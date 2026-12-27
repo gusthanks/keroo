@@ -14,10 +14,7 @@ import {
   calculateTabelaPrice,
   calculateFlatSurcharge,
   createInstallmentPlan,
-  projectInstallmentTimeline,
-  getInstallmentObligationForMonth,
 } from '../core/installments';
-import type { InstallmentPlan } from '../types';
 
 describe('Credit Card Installment Engine (src/core/installments.ts)', () => {
   describe('Month-End Date Clamping & Leap Year Utilities', () => {
@@ -272,7 +269,7 @@ describe('Credit Card Installment Engine (src/core/installments.ts)', () => {
     });
   });
 
-  describe('Full Installment Plan Generator & Timeline Projections', () => {
+  describe('Full Installment Plan Generator', () => {
     it('creates a clean 3x installment plan with closing day cutoff and remainder allocation', () => {
       const plan = createInstallmentPlan({
         id: 'plan_test_notebook',
@@ -353,57 +350,6 @@ describe('Credit Card Installment Engine (src/core/installments.ts)', () => {
       const sum = plan.installments.reduce((a, b) => a + b.amountCents, 0);
       expect(sum).toBe(110000);
       expect(plan.installments[0].amountCents).toBe(22000);
-    });
-
-    it('projects a 24-month visual timeline accurately across multiple plans', () => {
-      const planA: InstallmentPlan = createInstallmentPlan({
-        id: 'plan_A',
-        accountId: 'acc_card',
-        description: 'Plan A (3x)',
-        principalCents: 30000,
-        totalInstallments: 3,
-        purchaseDate: '2026-10-15',
-        closingDay: 20,
-        dueDay: 27,
-      });
-
-      const planB: InstallmentPlan = createInstallmentPlan({
-        id: 'plan_B',
-        accountId: 'acc_card',
-        description: 'Plan B (6x)',
-        principalCents: 60000,
-        totalInstallments: 6,
-        purchaseDate: '2026-11-10',
-        closingDay: 20,
-        dueDay: 27,
-      });
-
-      const timeline = projectInstallmentTimeline([planA, planB], '2026-10', 12);
-      expect(timeline).toHaveLength(12);
-
-      // Month 0: 2026-10 has only Plan A index 1 (10000 cents)
-      expect(timeline[0].yearMonth).toBe('2026-10');
-      expect(timeline[0].totalAmountCents).toBe(10000);
-      expect(timeline[0].activeInstallmentsCount).toBe(1);
-
-      // Month 1: 2026-11 has Plan A index 2 (10000) + Plan B index 1 (10000) = 20000
-      expect(timeline[1].yearMonth).toBe('2026-11');
-      expect(timeline[1].totalAmountCents).toBe(20000);
-      expect(timeline[1].activeInstallmentsCount).toBe(2);
-
-      // Month 2: 2026-12 has Plan A index 3 (10000) + Plan B index 2 (10000) = 20000
-      expect(timeline[2].yearMonth).toBe('2026-12');
-      expect(timeline[2].totalAmountCents).toBe(20000);
-
-      // Month 3: 2027-01 has only Plan B index 3 (10000) (Plan A finished!)
-      expect(timeline[3].yearMonth).toBe('2027-01');
-      expect(timeline[3].totalAmountCents).toBe(10000);
-      expect(timeline[3].activeInstallmentsCount).toBe(1);
-
-      // Verify getInstallmentObligationForMonth
-      expect(getInstallmentObligationForMonth([planA, planB], '2026-11')).toBe(20000);
-      expect(getInstallmentObligationForMonth([planA, planB], '2027-01')).toBe(10000);
-      expect(getInstallmentObligationForMonth([planA, planB], '2027-10')).toBe(0);
     });
   });
   describe('Regression: flat surcharge split & strict date parsing', () => {

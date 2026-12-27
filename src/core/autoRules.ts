@@ -4,9 +4,8 @@
  * Auto-Categorization Rules & Transaction Deduplication Hashing Engine for Keroo.
  * 1. Priority-ordered rule evaluation with multi-rule composition & first-match-stop modes.
  * 2. Accent-insensitive & case-insensitive matching across text and numeric fields.
- * 3. Brazilian bank noise cleaning & rule suggestion heuristic.
- * 4. Deterministic SHA-256 deduplication hashing (Web Crypto async + pure TS sync fallback).
- * 5. Frequency-tracking multi-key transaction deduplication.
+ * 3. Deterministic SHA-256 deduplication hashing (plain TypeScript, synchronous).
+ * 4. Frequency-tracking multi-key transaction deduplication.
  */
 
 import type {
@@ -37,8 +36,6 @@ export type {
   AutoRuleAction,
   AutoRule,
 };
-
-export type DraftAutoRule = Omit<AutoRule, 'id'> & { id?: string };
 
 export interface DraftTransaction {
   id?: string;
@@ -276,113 +273,6 @@ export function applyAutoRules(
 }
 
 // ============================================================================
-// Rule Suggestion & Payee Cleaning
-// ============================================================================
-
-export function cleanPayeeName(rawPayee: string): string {
-  if (!rawPayee) return '';
-
-  let cleaned = rawPayee.trim();
-
-  // 1. Strip leading payment channel prefixes
-  cleaned = cleaned.replace(
-    /^(?:PAG\s*\*|PAGTO\s*\*|COMPRA\s+CARTAO\s*-\s*|COMPRA\s*-\s*|COMPRA\s+DEBITO\s*-\s*|PIX\s+TRANSF(?:ERENCIA)?\b\s*|PIX\s+ENVIADO\b\s*|PIX\s+RECEBIDO\b\s*|(?:TED|DOC|TBI)\b\s*|PAGAMENTO\s+(?:DE\s+)?)/i,
-    ''
-  );
-
-  // 2. Strip common card brand tokens or gateway wrappers
-  cleaned = cleaned.replace(/^(?:MP\s*\*|PAYPAL\s*\*|SUMUP\s*\*|STONE\s*\*)/i, '');
-
-  // 3. Strip trailing terminal codes, dates, installments, URLs, and city markers
-  // Domains keep their merchant label ('AMAZON.COM.BR' -> 'AMAZON') unless that
-  // label already appears elsewhere ('UBER *TRIP HELP.UBER.COM' -> 'UBER *TRIP').
-  const domainRe = /(?:https?:\/\/)?(?:(?:www|help)\.)?([a-z0-9-]+)\.(?:com|org|net)(?:\.br)?\b/gi;
-  const otherTokens = new Set(
-    cleaned.replace(domainRe, ' ').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
-  );
-  cleaned = cleaned.replace(domainRe, (_m, label: string) =>
-    otherTokens.has(label.toUpperCase()) ? '' : label
-  );
-
-  cleaned = cleaned
-    .replace(/\.com(?:\.br)?/gi, '')
-    .replace(/\s+\d{1,2}\/\d{1,2}(?:\b|$)/g, '')
-    .replace(/\s+(?:SAO PAULO|RIO DE JANEIRO|CURITIBA|BELO HORIZONTE|BRASILIA)\b/gi, '')
-    .replace(/\s+(?:SP|RJ|PR|MG|DF|BR|BRA|BRASIL)\b/gi, '')
-    .replace(/\s+\d{4,}\b/g, '')
-    .replace(/[*_#-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return cleaned.length >= 2 ? cleaned : rawPayee.trim();
-}
-
-/**
- * Returns a CONTAINS value guaranteed to match `originalPayee` under
- * normalizeForMatch: the cleaned name when it still matches, otherwise the
- * longest contiguous run of its tokens that does, otherwise the original payee.
- */
-function buildMatchingContainsValue(cleaned: string, originalPayee: string): string {
-  const target = normalizeForMatch(originalPayee);
-  const matches = (candidate: string): boolean => {
-    const norm = normalizeForMatch(candidate);
-    return norm.length > 0 && target.includes(norm);
-  };
-  if (matches(cleaned)) return cleaned;
-
-  const tokens = cleaned.split(/\s+/).filter(Boolean);
-  let best = '';
-  for (let i = 0; i < tokens.length; i++) {
-    for (let j = tokens.length; j > i; j--) {
-      const candidate = tokens.slice(i, j).join(' ');
-      if (candidate.length > best.length && matches(candidate)) {
-        best = candidate;
-        break;
-      }
-    }
-  }
-  return best || originalPayee.trim();
-}
-
-export function suggestRuleFromTransaction(
-  tx: Transaction | DraftTransaction
-): DraftAutoRule {
-  const cleaned = cleanPayeeName(tx.payee);
-  const conditions: AutoRuleCondition[] = [
-    {
-      field: 'payee',
-      operator: 'CONTAINS',
-      value: buildMatchingContainsValue(cleaned, tx.payee),
-    },
-  ];
-
-  const actions: AutoRuleAction[] = [];
-
-  if (tx.categoryId) {
-    actions.push({
-      field: 'categoryId',
-      value: tx.categoryId,
-    });
-  }
-
-  if (cleaned && cleaned.toLowerCase() !== tx.payee.trim().toLowerCase()) {
-    actions.push({
-      field: 'payee',
-      value: cleaned,
-    });
-  }
-
-  return {
-    name: `Auto: ${cleaned}`,
-    priority: 10,
-    logic: 'AND',
-    conditions,
-    actions,
-    isActive: true,
-  };
-}
-
-// ============================================================================
 // Deterministic Deduplication Hashing
 // ============================================================================
 
@@ -508,35 +398,6 @@ export function sha256Sync(ascii: string): string {
     result += (hash[hIndex] >>> 0).toString(16).padStart(8, '0');
   }
   return result;
-}
-
-export function computeImportHashSync(
-  date: string,
-  amountCents: number,
-  payee: string,
-  memo?: string
-): string {
-  const canonical = buildCanonicalTransactionString(date, amountCents, payee, memo);
-  return sha256Sync(canonical);
-}
-
-export async function computeImportHash(
-  date: string,
-  amountCents: number,
-  payee: string,
-  memo?: string
-): Promise<string> {
-  const canonical = buildCanonicalTransactionString(date, amountCents, payee, memo);
-
-  if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(canonical);
-    const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  return sha256Sync(canonical);
 }
 
 // ============================================================================

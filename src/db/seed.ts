@@ -518,29 +518,3 @@ export async function seedDemoData(
     });
   });
 }
-
-/**
- * Resets the entire database back to a clean slate.
- */
-export async function resetToCleanSlate(
-  db: KerooDatabase,
-  lang: SupportedLocale = 'en-US',
-  currency: SupportedCurrency = 'USD',
-  petNickname: string = 'Keroo',
-  preserve?: SeedPreserveOptions
-): Promise<void> {
-  await seedCleanSlate(db, lang, currency, petNickname, preserve);
-}
-
-/**
- * Clears and populates the database with the rich demo dataset.
- */
-export async function loadDemoData(
-  db: KerooDatabase,
-  lang: SupportedLocale = 'en-US',
-  currency: SupportedCurrency = 'USD',
-  petNickname: string = 'Keroo',
-  preserve?: SeedPreserveOptions
-): Promise<void> {
-  await seedDemoData(db, lang, currency, petNickname, preserve);
-}

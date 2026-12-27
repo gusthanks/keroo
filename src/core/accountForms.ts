@@ -3,8 +3,8 @@
  *
  * Small pure helpers shared by the Accounts / Credit Cards / Subscriptions /
  * Dashboard views: form-field parsing (day of month, percentage rates),
- * currency symbol lookup, bilingual cadence/status labels and the dashboard
- * bills-radar selector. No UI, no DB access, no money floats.
+ * currency symbol lookup, the lists behind the bill form and badges and the
+ * dashboard bills-radar selector. No UI, no DB access, no money floats.
  */
 
 import type {
@@ -18,32 +18,28 @@ import type {
 import { evaluateSubscriptionStatus } from './subscriptions';
 import { diffCalendarDays } from './dates';
 
-export const CADENCE_LABELS: Record<SubscriptionCadence, { labelPt: string; labelEn: string }> = {
-  weekly: { labelPt: 'Semanal', labelEn: 'Weekly' },
-  biweekly: { labelPt: 'Quinzenal', labelEn: 'Bi-weekly' },
-  monthly: { labelPt: 'Mensal', labelEn: 'Monthly' },
-  bimonthly: { labelPt: 'Bimestral', labelEn: 'Bi-monthly' },
-  quarterly: { labelPt: 'Trimestral', labelEn: 'Quarterly' },
-  semi_annually: { labelPt: 'Semestral', labelEn: 'Semi-annually' },
-  annually: { labelPt: 'Anual', labelEn: 'Annually' },
-};
+/** Every billing cadence, in the order the form offers them. Labels: i18n `subscriptions.cadence.*`. */
+export const BILL_CADENCES: readonly SubscriptionCadence[] = [
+  'weekly',
+  'biweekly',
+  'monthly',
+  'bimonthly',
+  'quarterly',
+  'semi_annually',
+  'annually',
+];
 
-export const BILL_STATUS_LABELS: Record<
+/** Badge colour of each bill status. Labels: i18n `subscriptions.status.*`. */
+export const BILL_STATUS_VARIANT: Record<
   SubscriptionPaymentStatus,
-  { labelPt: string; labelEn: string; variant: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }
+  'success' | 'info' | 'warning' | 'danger'
 > = {
-  PAID_OK: { labelPt: 'Pago', labelEn: 'Paid', variant: 'success' },
-  UPCOMING_SAFE: { labelPt: 'Em Dia', labelEn: 'Upcoming', variant: 'info' },
-  DUE_SOON: { labelPt: 'Vence Breve', labelEn: 'Due Soon', variant: 'warning' },
-  DUE_TODAY: { labelPt: 'Vence Hoje', labelEn: 'Due Today', variant: 'warning' },
-  OVERDUE: { labelPt: 'Atrasado', labelEn: 'Overdue', variant: 'danger' },
+  PAID_OK: 'success',
+  UPCOMING_SAFE: 'info',
+  DUE_SOON: 'warning',
+  DUE_TODAY: 'warning',
+  OVERDUE: 'danger',
 };
-
-/** Localized cadence label ('Mensal' / 'Monthly'). Unknown cadences fall back to monthly. */
-export function getCadenceLabel(cadence: SubscriptionCadence, locale: SupportedLocale): string {
-  const cfg = CADENCE_LABELS[cadence] || CADENCE_LABELS.monthly;
-  return locale === 'pt-BR' ? cfg.labelPt : cfg.labelEn;
-}
 
 /** Currency symbol for labels, e.g. 'R$', '$', '€'. */
 export function getCurrencySymbol(currency: SupportedCurrency, locale: SupportedLocale): string {

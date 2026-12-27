@@ -89,11 +89,3 @@ export function formatDateForLocale(
     ...options,
   }).format(d);
 }
-
-/** Short month label for a 'YYYY-MM' value, e.g. 'out. de 2026' / 'Oct 2026'. */
-export function formatYearMonthForLocale(yearMonth: YearMonth, locale: SupportedLocale): string {
-  const m = /^(\d{4})-(\d{2})$/.exec(yearMonth);
-  if (!m) return yearMonth;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
-  return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'short', year: 'numeric' }).format(d);
-}

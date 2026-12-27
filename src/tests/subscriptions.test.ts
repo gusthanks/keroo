@@ -5,17 +5,14 @@ import {
   addDaysToISODate,
   getCadenceMonthDelta,
   advanceNextDueDate,
-  projectSubscriptionCycles,
   getCadenceCyclesPerYear,
   getAnnualizedCostCents,
-  getMonthlyEquivalentCostCents,
   calculateAnnualCommitment,
   evaluateSubscriptionStatus,
-  refreshBillStatus,
-  getUpcomingCheckInQueue,
   recordBillPayment,
   snoozeBillReminder,
 } from '../core/subscriptions';
+import { billCycles } from './helpers';
 import type { RecurringBill } from '../types';
 
 describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.ts)', () => {
@@ -48,7 +45,7 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
   describe('Anchor-Day Preservation Across 24 Months (Invariant 6)', () => {
     it('preserves anchorDay=31 over 24 consecutive months starting Jan 31', () => {
       // Starting from 2026-01-31 (non-leap year 2026 and 2027)
-      const cycles = projectSubscriptionCycles('2026-01-31', 'monthly', 31, 24);
+      const cycles = billCycles('2026-01-31', 'monthly', 31, 24);
       expect(cycles).toHaveLength(24);
 
       // Verify each month's date
@@ -97,7 +94,7 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
     it('advances multi-month cadences (bimonthly, quarterly, semi_annually, annually) with anchorDay preservation', () => {
       // Quarterly with anchorDay 31 starting Jan 31
       // Jan 31 -> Apr 30 -> Jul 31 -> Oct 31 -> Jan 31
-      const qCycles = projectSubscriptionCycles('2026-01-31', 'quarterly', 31, 5);
+      const qCycles = billCycles('2026-01-31', 'quarterly', 31, 5);
       expect(qCycles).toEqual([
         '2026-01-31',
         '2026-04-30',
@@ -108,7 +105,7 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
 
       // Semi-annually with anchorDay 31 starting Aug 31
       // Aug 31 -> Feb 28 -> Aug 31
-      const saCycles = projectSubscriptionCycles('2026-08-31', 'semi_annually', 31, 3);
+      const saCycles = billCycles('2026-08-31', 'semi_annually', 31, 3);
       expect(saCycles).toEqual([
         '2026-08-31',
         '2027-02-28',
@@ -116,7 +113,7 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
       ]);
 
       // Annually with anchorDay 29 starting Feb 29 2024
-      const annualCycles = projectSubscriptionCycles('2024-02-29', 'annually', 29, 5);
+      const annualCycles = billCycles('2024-02-29', 'annually', 29, 5);
       expect(annualCycles).toEqual([
         '2024-02-29',
         '2025-02-28', // Clamped non-leap
@@ -162,14 +159,6 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
 
       // Annually R$ 350,00 (35000 cents) * 1 = 35000 cents
       expect(getAnnualizedCostCents(35000, 'annually')).toBe(35000);
-    });
-
-    it('calculates monthly equivalent cost', () => {
-      // Annual R$ 120,00 (12000 cents) / 12 = 1000 cents (R$ 10,00 / mo)
-      expect(getMonthlyEquivalentCostCents(12000, 'annually')).toBe(1000);
-
-      // Monthly R$ 55,90 = 5590 cents
-      expect(getMonthlyEquivalentCostCents(5590, 'monthly')).toBe(5590);
     });
 
     it('calculates portfolio annual commitment across diverse cadences', () => {
@@ -325,217 +314,6 @@ describe('Subscriptions & Recurring Bills Radar Engine (src/core/subscriptions.t
       expect(evaluateSubscriptionStatus({ nextDueDate: '2026-10-31' }, today)).toBe('UPCOMING_SAFE');
       // Next month
       expect(evaluateSubscriptionStatus({ nextDueDate: '2026-11-15' }, today)).toBe('UPCOMING_SAFE');
-    });
-
-    it('refreshes bill payment status correctly using refreshBillStatus', () => {
-      const bill: RecurringBill = {
-        id: 'bill_test',
-        name: 'Internet',
-        amountCents: 10000,
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 18,
-        startDate: '2026-09-18',
-        nextDueDate: '2026-10-18', // +2 days from Oct 16
-        paymentStatus: 'UPCOMING_SAFE', // Outdated
-        categoryId: 'cat_1',
-        paymentAccountId: 'acc_1',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '',
-        updatedAt: '',
-      };
-
-      const refreshed = refreshBillStatus(bill, '2026-10-16');
-      expect(refreshed).toBe('DUE_SOON');
-    });
-  });
-
-  describe('Proactive 3-Day Radar Detector & Speech Bubble Queue', () => {
-    const today = '2026-10-16';
-
-    const billOverdueOld: RecurringBill = {
-      id: 'b_overdue_old',
-      name: 'Old Energy Bill',
-      amountCents: 15000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 10,
-      startDate: '2026-09-10',
-      nextDueDate: '2026-10-10', // -6 days
-      paymentStatus: 'OVERDUE',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billOverdueRecent: RecurringBill = {
-      id: 'b_overdue_recent',
-      name: 'Recent Water Bill',
-      amountCents: 8000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 15,
-      startDate: '2026-09-15',
-      nextDueDate: '2026-10-15', // -1 day
-      paymentStatus: 'OVERDUE',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billToday: RecurringBill = {
-      id: 'b_today',
-      name: 'Rent',
-      amountCents: 240000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 16,
-      startDate: '2026-09-16',
-      nextDueDate: '2026-10-16', // 0 days
-      paymentStatus: 'DUE_TODAY',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billSoon1: RecurringBill = {
-      id: 'b_soon_1',
-      name: 'Internet (in 1 day)',
-      amountCents: 12000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 17,
-      startDate: '2026-09-17',
-      nextDueDate: '2026-10-17', // +1 day
-      paymentStatus: 'DUE_SOON',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billSoon3: RecurringBill = {
-      id: 'b_soon_3',
-      name: 'Spotify (in 3 days)',
-      amountCents: 3490,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 19,
-      startDate: '2026-09-19',
-      nextDueDate: '2026-10-19', // +3 days
-      paymentStatus: 'DUE_SOON',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billSafe: RecurringBill = {
-      id: 'b_safe',
-      name: 'Netflix (in 10 days)',
-      amountCents: 5590,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 26,
-      startDate: '2026-09-26',
-      nextDueDate: '2026-10-26', // +10 days -> safe!
-      paymentStatus: 'UPCOMING_SAFE',
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    const billSnoozed: RecurringBill = {
-      id: 'b_snoozed',
-      name: 'Snoozed Gym',
-      amountCents: 10000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 16,
-      startDate: '2026-09-16',
-      nextDueDate: '2026-10-16', // Due today
-      paymentStatus: 'DUE_TODAY',
-      snoozedUntilDate: '2026-10-17', // Snoozed until tomorrow!
-      categoryId: 'cat_1',
-      paymentAccountId: 'acc_1',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '',
-      updatedAt: '',
-    };
-
-    it('returns items prioritized in order: oldest OVERDUE -> DUE_TODAY -> closest DUE_SOON', () => {
-      const allBills = [
-        billSafe,
-        billSoon3,
-        billOverdueRecent,
-        billToday,
-        billOverdueOld,
-        billSoon1,
-        billSnoozed,
-      ];
-
-      const queue = getUpcomingCheckInQueue(allBills, today);
-
-      // billSafe (UPCOMING_SAFE) and billSnoozed (snoozedUntil > today) must NOT be in queue
-      expect(queue.find((q) => q.bill.id === 'b_safe')).toBeUndefined();
-      expect(queue.find((q) => q.bill.id === 'b_snoozed')).toBeUndefined();
-
-      expect(queue).toHaveLength(5);
-
-      // Rank 1: Oldest overdue (b_overdue_old, -6 days)
-      expect(queue[0].bill.id).toBe('b_overdue_old');
-      expect(queue[0].status).toBe('OVERDUE');
-      expect(queue[0].urgencyLevel).toBe('critical');
-
-      // Rank 2: Recent overdue (b_overdue_recent, -1 day)
-      expect(queue[1].bill.id).toBe('b_overdue_recent');
-      expect(queue[1].status).toBe('OVERDUE');
-
-      // Rank 3: Due today (b_today)
-      expect(queue[2].bill.id).toBe('b_today');
-      expect(queue[2].status).toBe('DUE_TODAY');
-      expect(queue[2].urgencyLevel).toBe('alert');
-
-      // Rank 4: Due in 1 day (b_soon_1)
-      expect(queue[3].bill.id).toBe('b_soon_1');
-      expect(queue[3].status).toBe('DUE_SOON');
-      expect(queue[3].urgencyLevel).toBe('warning');
-
-      // Rank 5: Due in 3 days (b_soon_3)
-      expect(queue[4].bill.id).toBe('b_soon_3');
-      expect(queue[4].status).toBe('DUE_SOON');
-    });
-
-    it('filters out inactive bills', () => {
-      const inactiveOverdue = { ...billOverdueOld, isActive: false };
-      const queue = getUpcomingCheckInQueue([inactiveOverdue], today);
-      expect(queue).toHaveLength(0);
     });
   });
 

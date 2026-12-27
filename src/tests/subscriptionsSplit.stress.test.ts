@@ -6,31 +6,24 @@
  *    with zero schedule drift across 30-day months, leap-year Feb 29 (2028),
  *    and non-leap Feb 28.
  * 2. 5-state status machine exact boundary transitions (today, +/- 1..4 days, leap year, month/year ends).
- * 3. 3-day check-in window detector (speech bubble queue: 1, 2, 3 days included; 4+ excluded).
- * 4. Bilateral debt netting across 50 alternating transactions, odd-cent payer absorption (1, 3, 5, 10001 cents),
+ * 3. Bilateral debt netting across 50 alternating transactions, odd-cent payer absorption (1, 3, 5, 10001 cents),
  *    zero-sum invariance at every step, and full settlement reconciliation to exactly 0 cents.
  */
 
 import { describe, it, expect } from 'vitest';
 import {
   advanceNextDueDate,
-  projectSubscriptionCycles,
   evaluateSubscriptionStatus,
-  refreshBillStatus,
-  getUpcomingCheckInQueue,
   recordBillPayment,
   getCalendarDayDifference,
   addDaysToISODate,
 } from '../core/subscriptions';
 import {
   split50_50,
-  splitEqual,
-  createSplitExpense,
-  calculateBilateralNetBalance,
   calculateBilateralSummary,
   createSettlement,
-  createFullSettlement,
 } from '../core/split';
+import { billCycles, halfAndHalf, netBalance } from './helpers';
 import type { RecurringBill, SplitExpense, SplitSettlement, ISODate } from '../types';
 
 describe('Subscriptions radar & bilateral split netting stress tests', () => {
@@ -39,7 +32,7 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
   // ==========================================================================
   describe('1. Anchor-Day Preservation Invariant (48 Billing Cycles)', () => {
     it('projects 48 monthly cycles from 2026-01-31 to 2029-12-31 with zero schedule drift', () => {
-      const cycles = projectSubscriptionCycles('2026-01-31', 'monthly', 31, 48);
+      const cycles = billCycles('2026-01-31', 'monthly', 31, 48);
 
       expect(cycles).toHaveLength(48);
 
@@ -142,7 +135,7 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
     });
 
     it('preserves anchorDay=30 across February in 4 consecutive years', () => {
-      const cycles = projectSubscriptionCycles('2026-01-30', 'monthly', 30, 48);
+      const cycles = billCycles('2026-01-30', 'monthly', 30, 48);
       expect(cycles).toHaveLength(48);
 
       for (let i = 0; i < 48; i++) {
@@ -290,144 +283,12 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       expect(evaluateSubscriptionStatus({ nextDueDate: '2027-01-04' }, dec31)).toBe('UPCOMING_SAFE');
       expect(evaluateSubscriptionStatus({ nextDueDate: '2026-12-30' }, dec31)).toBe('OVERDUE');
     });
-
-    it('updates bill paymentStatus dynamically via refreshBillStatus', () => {
-      const bill: RecurringBill = {
-        id: 'bill_status_check',
-        name: 'Internet Provider',
-        amountCents: 9990,
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 18,
-        startDate: '2026-05-18',
-        nextDueDate: '2026-06-18',
-        paymentStatus: 'UPCOMING_SAFE',
-        categoryId: 'cat_utility',
-        paymentAccountId: 'acc_main',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      };
-
-      // 4 days before (June 14) -> UPCOMING_SAFE
-      expect(refreshBillStatus(bill, '2026-06-14')).toBe('UPCOMING_SAFE');
-      // 3 days before (June 15) -> DUE_SOON
-      expect(refreshBillStatus(bill, '2026-06-15')).toBe('DUE_SOON');
-      // Due day (June 18) -> DUE_TODAY
-      expect(refreshBillStatus(bill, '2026-06-18')).toBe('DUE_TODAY');
-      // 1 day after (June 19) -> OVERDUE
-      expect(refreshBillStatus(bill, '2026-06-19')).toBe('OVERDUE');
-    });
   });
 
   // ==========================================================================
-  // 3. Proactive 3-Day Window Detector Stress Tests
+  // 3. Bilateral Debt Netting & Roommate Simulation (50 Transactions)
   // ==========================================================================
-  describe('3. Proactive 3-Day Window Detector (Speech Bubble Queue)', () => {
-    const today = '2026-10-16';
-
-    const createTestBill = (
-      id: string,
-      nextDueDate: ISODate,
-      overrides?: Partial<RecurringBill>
-    ): RecurringBill => ({
-      id,
-      name: `Bill ${id}`,
-      amountCents: 5000,
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 16,
-      startDate: '2026-01-01',
-      nextDueDate,
-      paymentStatus: 'UPCOMING_SAFE',
-      categoryId: 'cat_bills',
-      paymentAccountId: 'acc_main',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      ...overrides,
-    });
-
-    it('captures bills due in 1, 2, and 3 days while excluding bills due in 4 days', () => {
-      const bills: RecurringBill[] = [
-        createTestBill('bill_1d', '2026-10-17', { amountCents: 1000 }), // +1 day
-        createTestBill('bill_2d', '2026-10-18', { amountCents: 2000 }), // +2 days
-        createTestBill('bill_3d', '2026-10-19', { amountCents: 3000 }), // +3 days
-        createTestBill('bill_4d', '2026-10-20', { amountCents: 4000 }), // +4 days (MUST BE EXCLUDED)
-        createTestBill('bill_5d', '2026-10-21', { amountCents: 5000 }), // +5 days (MUST BE EXCLUDED)
-        createTestBill('bill_30d', '2026-11-15', { amountCents: 9000 }), // +30 days (EXCLUDED)
-      ];
-
-      const queue = getUpcomingCheckInQueue(bills, today);
-      const queueIds = queue.map((q) => q.bill.id);
-
-      expect(queueIds).toContain('bill_1d');
-      expect(queueIds).toContain('bill_2d');
-      expect(queueIds).toContain('bill_3d');
-      expect(queueIds).not.toContain('bill_4d');
-      expect(queueIds).not.toContain('bill_5d');
-      expect(queueIds).not.toContain('bill_30d');
-      expect(queue).toHaveLength(3);
-    });
-
-    it('prioritizes OVERDUE (oldest first) -> DUE_TODAY -> DUE_SOON (closest first)', () => {
-      const bills: RecurringBill[] = [
-        createTestBill('b_due_today', '2026-10-16', { amountCents: 8000 }), // 0 days
-        createTestBill('b_overdue_old', '2026-10-10', { amountCents: 5000 }), // -6 days
-        createTestBill('b_overdue_recent', '2026-10-15', { amountCents: 9000 }), // -1 day
-        createTestBill('b_due_3d', '2026-10-19', { amountCents: 3000 }), // +3 days
-        createTestBill('b_due_1d', '2026-10-17', { amountCents: 4000 }), // +1 day
-        createTestBill('b_due_2d', '2026-10-18', { amountCents: 6000 }), // +2 days
-      ];
-
-      const queue = getUpcomingCheckInQueue(bills, today);
-
-      expect(queue.map((q) => q.bill.id)).toEqual([
-        'b_overdue_old',    // -6 days overdue (oldest first)
-        'b_overdue_recent', // -1 day overdue
-        'b_due_today',      // due today
-        'b_due_1d',         // due in 1 day
-        'b_due_2d',         // due in 2 days
-        'b_due_3d',         // due in 3 days
-      ]);
-
-      expect(queue[0].urgencyLevel).toBe('critical');
-      expect(queue[1].urgencyLevel).toBe('critical');
-      expect(queue[2].urgencyLevel).toBe('alert');
-      expect(queue[3].urgencyLevel).toBe('warning');
-      expect(queue[4].urgencyLevel).toBe('warning');
-      expect(queue[5].urgencyLevel).toBe('warning');
-    });
-
-    it('filters out inactive, paid, and currently snoozed bills', () => {
-      const bills: RecurringBill[] = [
-        createTestBill('b_inactive_overdue', '2026-10-12', { isActive: false }), // Inactive
-        createTestBill('b_paid_due_today', '2026-11-16', { paymentStatus: 'PAID_OK' }), // Paid, next cycle a month away
-        createTestBill('b_snoozed_future', '2026-10-17', { snoozedUntilDate: '2026-10-18' }), // Snoozed until tomorrow
-        createTestBill('b_snoozed_today_expired', '2026-10-17', { snoozedUntilDate: '2026-10-16' }), // Snooze was for today (expired, should trigger!)
-        createTestBill('b_active_due_1d', '2026-10-17'), // Normal
-      ];
-
-      const queue = getUpcomingCheckInQueue(bills, today);
-      const queueIds = queue.map((q) => q.bill.id);
-
-      expect(queueIds).not.toContain('b_inactive_overdue');
-      expect(queueIds).not.toContain('b_paid_due_today');
-      expect(queueIds).not.toContain('b_snoozed_future');
-      expect(queueIds).toContain('b_snoozed_today_expired');
-      expect(queueIds).toContain('b_active_due_1d');
-      expect(queue).toHaveLength(2);
-    });
-  });
-
-  // ==========================================================================
-  // 4. Bilateral Debt Netting & Roommate Simulation (50 Transactions)
-  // ==========================================================================
-  describe('4. Bilateral Debt Netting & 50-Transaction Roommate Simulation', () => {
+  describe('3. Bilateral Debt Netting & 50-Transaction Roommate Simulation', () => {
     it('verifies odd-cent payer absorption invariant on 1, 3, 5, and 10001 cents', () => {
       const oddAmounts = [1, 3, 5, 10001];
 
@@ -492,15 +353,7 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
         const counterpartId = isUserPayer ? 'party_camila' : 'USER';
         const amountCents = transactionAmounts[i];
 
-        const exp = createSplitExpense({
-          id: `exp_${i + 1}`,
-          description: `Transaction ${i + 1}`,
-          totalAmountCents: amountCents,
-          date: '2026-10-16',
-          paidByPartyId: payerId,
-          splitMethod: 'equal_50_50',
-          counterpartPartyId: counterpartId,
-        });
+        const exp = halfAndHalf(`Transaction ${i + 1}`, amountCents, '2026-10-16', payerId, counterpartId);
 
         expenses.push(exp);
 
@@ -509,8 +362,8 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
         expect(sumShares).toBe(amountCents);
 
         // Verification B: Bilateral Anti-Symmetry / Zero-Sum Invariance at step i
-        const balUser = calculateBilateralNetBalance(expenses, settlements, 'USER', 'party_camila');
-        const balCamila = calculateBilateralNetBalance(expenses, settlements, 'party_camila', 'USER');
+        const balUser = netBalance(expenses, settlements, 'USER', 'party_camila');
+        const balCamila = netBalance(expenses, settlements, 'party_camila', 'USER');
 
         const expectedInverse = -balCamila === 0 ? 0 : -balCamila;
         expect(balUser).toBe(expectedInverse);
@@ -523,7 +376,7 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       }
 
       // Record running balance before any settlements
-      const preSettlementBalance = calculateBilateralNetBalance(expenses, settlements, 'USER', 'party_camila');
+      const preSettlementBalance = netBalance(expenses, settlements, 'USER', 'party_camila');
       expect(preSettlementBalance).not.toBe(0); // With 50 transactions, balance is active
 
       // Intermediate partial settlement at mid-point (e.g. debtor pays partial R$ 100,00 / 10000 cents)
@@ -532,7 +385,7 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       const partialPayment = createSettlement(debtorId, creditorId, 5000, '2026-10-20', 'Partial PIX');
       settlements.push(partialPayment);
 
-      const postPartialBalance = calculateBilateralNetBalance(expenses, settlements, 'USER', 'party_camila');
+      const postPartialBalance = netBalance(expenses, settlements, 'USER', 'party_camila');
       if (preSettlementBalance > 0) {
         expect(postPartialBalance).toBe(preSettlementBalance - 5000);
       } else {
@@ -540,23 +393,16 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       }
 
       // Verification D: Full Settlement Reconciliation to EXACT 0 cents
-      const fullSettlement = createFullSettlement(
-        expenses,
-        settlements,
-        'USER',
-        'party_camila',
-        '2026-10-31',
-        'Full Month-End PIX Netting'
-      );
+      const { settlementAmountCents } = calculateBilateralSummary(expenses, settlements, 'USER', 'party_camila');
+      const fullSettlement = createSettlement(debtorId, creditorId, settlementAmountCents, '2026-10-31', 'PIX');
 
-      expect(fullSettlement).not.toBeNull();
-      expect(fullSettlement!.amountCents).toBe(Math.abs(postPartialBalance));
+      expect(fullSettlement.amountCents).toBe(Math.abs(postPartialBalance));
 
-      settlements.push(fullSettlement!);
+      settlements.push(fullSettlement);
 
       // Assert final balance is EXACTLY ZERO
-      const finalBalance = calculateBilateralNetBalance(expenses, settlements, 'USER', 'party_camila');
-      const finalReverse = calculateBilateralNetBalance(expenses, settlements, 'party_camila', 'USER');
+      const finalBalance = netBalance(expenses, settlements, 'USER', 'party_camila');
+      const finalReverse = netBalance(expenses, settlements, 'party_camila', 'USER');
 
       expect(finalBalance).toBe(0);
       expect(finalReverse).toBe(0);
@@ -566,23 +412,6 @@ describe('Subscriptions radar & bilateral split netting stress tests', () => {
       expect(finalSummary.direction).toBe('SETTLED');
       expect(finalSummary.netBalanceCents).toBe(0);
       expect(finalSummary.settlementAmountCents).toBe(0);
-
-      // Calling createFullSettlement again returns null (idempotent)
-      const noOp = createFullSettlement(expenses, settlements, 'USER', 'party_camila', '2026-10-31');
-      expect(noOp).toBeNull();
-    });
-
-    it('verifies multi-party equal splits where payer absorbs the remainder via splitEqual', () => {
-      // 10 cents across 3 parties with USER as payer: 10 / 3 = 3 rem 1 -> USER gets 4, others 3
-      const shares = splitEqual(10, ['party_A', 'USER', 'party_B'], 'USER');
-      const userShare = shares.find((s) => s.partyId === 'USER')!.shareCents;
-      const aShare = shares.find((s) => s.partyId === 'party_A')!.shareCents;
-      const bShare = shares.find((s) => s.partyId === 'party_B')!.shareCents;
-
-      expect(userShare).toBe(4);
-      expect(aShare).toBe(3);
-      expect(bShare).toBe(3);
-      expect(userShare + aShare + bShare).toBe(10);
     });
   });
 });

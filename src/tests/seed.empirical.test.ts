@@ -16,8 +16,6 @@ import { KerooDatabase, KEROO_DB_SCHEMA_V1 } from '../db';
 import {
   seedCleanSlate,
   seedDemoData,
-  resetToCleanSlate,
-  loadDemoData,
   CLEAN_SLATE_SEED_CATEGORIES,
 } from '../db/seed';
 import ptBR from '../i18n/pt-BR.json';
@@ -126,11 +124,11 @@ describe('Seed & demo datasets: loading, completeness and i18n parity', () => {
 
     it('supports rapid toggle between demo data and clean slate without key collision or corruption', async () => {
       for (let i = 0; i < 4; i++) {
-        await loadDemoData(db, 'pt-BR', 'BRL', 'ToggleTest');
+        await seedDemoData(db, 'pt-BR', 'BRL', 'ToggleTest');
         expect(await db.accounts.count()).toBe(3);
         expect(await db.recurring_bills.count()).toBe(3);
 
-        await resetToCleanSlate(db, 'pt-BR', 'BRL', 'ToggleTest');
+        await seedCleanSlate(db, 'pt-BR', 'BRL', 'ToggleTest');
         expect(await db.accounts.count()).toBe(0);
         expect(await db.recurring_bills.count()).toBe(0);
         expect(await db.categories.count()).toBe(24);

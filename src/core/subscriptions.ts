@@ -6,8 +6,7 @@
  * 1. Anchor-day preservation (Invariant 6) preventing schedule drift across short months.
  * 2. Cadence normalization & annualized commitment calculators.
  * 3. 5-state status machine (PAID_OK, UPCOMING_SAFE, DUE_SOON, DUE_TODAY, OVERDUE).
- * 4. Proactive 3-day advance window detector for Keroo speech bubble check-in queue.
- * 5. Cycle progression & atomic payment advancement.
+ * 4. Cycle progression & atomic payment advancement.
  */
 
 import type {
@@ -34,14 +33,6 @@ export interface AnnualCommitmentSummary {
   totalMonthlyEquivalentCents: Cents;
   activeCount: number;
   byCadenceCount: Record<SubscriptionCadence, number>;
-}
-
-export interface CheckInQueueItem {
-  bill: RecurringBill;
-  status: SubscriptionPaymentStatus;
-  daysUntilDue: number; // negative if overdue, 0 if today, 1..3 if soon
-  urgencyLevel: 'critical' | 'alert' | 'warning';
-  priorityScore: number; // lower number = higher priority
 }
 
 // ============================================================================
@@ -147,31 +138,6 @@ export function advanceNextDueDate(
   return formatISODate(next.year, next.month, clampedDay);
 }
 
-/**
- * Projects a sequence of N consecutive future due dates starting from initialDueDate.
- * Demonstrates anchor-day preservation over arbitrarily long horizons (e.g. 24 months).
- */
-export function projectSubscriptionCycles(
-  initialDueDate: ISODate,
-  cadence: SubscriptionCadence,
-  anchorDay: number,
-  numCycles = 24
-): ISODate[] {
-  if (!Number.isInteger(numCycles) || numCycles < 1) {
-    throw new RangeError(`[SubscriptionsError] numCycles must be >= 1, received: ${numCycles}`);
-  }
-
-  const result: ISODate[] = [initialDueDate];
-  let current = initialDueDate;
-
-  for (let i = 1; i < numCycles; i++) {
-    current = advanceNextDueDate(current, cadence, anchorDay);
-    result.push(current);
-  }
-
-  return result;
-}
-
 // ============================================================================
 // Cadence Normalization & Cost Calculators
 // ============================================================================
@@ -214,20 +180,6 @@ export function getAnnualizedCostCents(
   const total = amountCents * cycles;
   assertIntegerCents(total, 'getAnnualizedCostCents: result');
   return total;
-}
-
-/**
- * Calculates normalized monthly equivalent cost in cents (rounded half-up).
- */
-export function getMonthlyEquivalentCostCents(
-  amountCents: Cents,
-  cadence: SubscriptionCadence
-): Cents {
-  assertPositiveCents(amountCents, 'getMonthlyEquivalentCostCents: amountCents');
-  const annual = getAnnualizedCostCents(amountCents, cadence);
-  const monthly = Math.round(annual / 12);
-  assertIntegerCents(monthly, 'getMonthlyEquivalentCostCents: result');
-  return monthly;
 }
 
 /**
@@ -316,105 +268,6 @@ export function evaluateSubscriptionStatus(
     return 'DUE_SOON';
   }
   return 'UPCOMING_SAFE';
-}
-
-/**
- * Updates a bill's paymentStatus based on currentDate.
- */
-export function refreshBillStatus(
-  bill: RecurringBill,
-  currentDate: ISODate
-): SubscriptionPaymentStatus {
-  return evaluateSubscriptionStatus(
-    {
-      nextDueDate: bill.nextDueDate,
-      paymentStatus: bill.paymentStatus,
-      lastPaymentDate: bill.lastPaymentDate,
-    },
-    currentDate
-  );
-}
-
-// ============================================================================
-// Proactive 3-Day Radar Detector & Speech Bubble Queue
-// ============================================================================
-
-/**
- * Proactive 3-day advance window detector.
- * Returns prioritized items for the Keroo speech bubble check-in queue:
- * 1. OVERDUE bills (oldest overdue first, then largest amount).
- * 2. DUE_TODAY bills (largest amount first).
- * 3. DUE_SOON bills (1 day, 2 days, 3 days, then largest amount).
- *
- * Filters out:
- * - Inactive bills (isActive === false)
- * - Bills already PAID_OK
- * - Bills currently snoozed (snoozedUntilDate > currentDate)
- */
-export function getUpcomingCheckInQueue(
-  bills: RecurringBill[],
-  currentDate: ISODate
-): CheckInQueueItem[] {
-  const queue: CheckInQueueItem[] = [];
-
-  for (const bill of bills) {
-    if (!bill.isActive) continue;
-
-    // Check snooze
-    if (bill.snoozedUntilDate && bill.snoozedUntilDate > currentDate) {
-      continue;
-    }
-
-    const diffDays = getCalendarDayDifference(currentDate, bill.nextDueDate);
-    const status = evaluateSubscriptionStatus(
-      {
-        nextDueDate: bill.nextDueDate,
-        paymentStatus: bill.paymentStatus,
-        lastPaymentDate: bill.lastPaymentDate,
-      },
-      currentDate
-    );
-
-    // Only OVERDUE, DUE_TODAY, or DUE_SOON enter the check-in queue
-    if (status === 'PAID_OK' || status === 'UPCOMING_SAFE') {
-      continue;
-    }
-
-    let urgencyLevel: CheckInQueueItem['urgencyLevel'];
-    let priorityBase: number;
-
-    if (status === 'OVERDUE') {
-      urgencyLevel = 'critical';
-      // Priority tier 1000 + days overdue (older overdue = smaller negative = higher priority)
-      // e.g. -5 days -> 1000 - 5 = 995
-      priorityBase = 1000 + diffDays;
-    } else if (status === 'DUE_TODAY') {
-      urgencyLevel = 'alert';
-      priorityBase = 2000;
-    } else {
-      // DUE_SOON
-      urgencyLevel = 'warning';
-      priorityBase = 3000 + diffDays; // 1 day -> 3001, 2 days -> 3002, 3 days -> 3003
-    }
-
-    queue.push({
-      bill: { ...bill, paymentStatus: status },
-      status,
-      daysUntilDue: diffDays,
-      urgencyLevel,
-      priorityScore: priorityBase,
-    });
-  }
-
-  // Sort: lower priorityScore first, then higher amountCents first
-  queue.sort((a, b) => {
-    if (a.priorityScore !== b.priorityScore) {
-      return a.priorityScore - b.priorityScore;
-    }
-    return b.bill.amountCents - a.bill.amountCents;
-  });
-
-  return queue;
 }
 
 // ============================================================================

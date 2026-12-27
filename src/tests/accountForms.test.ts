@@ -3,7 +3,6 @@ import {
   parsePercentInput,
   parseDayOfMonth,
   getCurrencySymbol,
-  getCadenceLabel,
   selectRadarBills,
 } from '../core/accountForms';
 import type { RecurringBill } from '../types';
@@ -49,11 +48,9 @@ describe('accountForms helpers', () => {
     expect(parseDayOfMonth('')).toBeNull();
   });
 
-  it('getCurrencySymbol and getCadenceLabel are locale-aware', () => {
+  it('getCurrencySymbol is locale-aware', () => {
     expect(getCurrencySymbol('BRL', 'pt-BR')).toBe('R$');
     expect(getCurrencySymbol('USD', 'en-US')).toBe('$');
-    expect(getCadenceLabel('monthly', 'pt-BR')).toBe('Mensal');
-    expect(getCadenceLabel('annually', 'en-US')).toBe('Annually');
   });
 
   it('selectRadarBills keeps active bills overdue or due within the window, sorted ascending', () => {

@@ -5,7 +5,6 @@ import { useTranslation } from '../i18n';
 import type {
   RecurringBill,
   SubscriptionCadence,
-  SubscriptionPaymentStatus,
   SupportedCurrency,
 } from '../types';
 import {
@@ -17,7 +16,7 @@ import {
 } from '../core/subscriptions';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
 import { getLocalTodayISO, formatDateForLocale, splitISODate } from '../core/dates';
-import { CADENCE_LABELS, BILL_STATUS_LABELS, getCurrencySymbol } from '../core/accountForms';
+import { BILL_CADENCES, BILL_STATUS_VARIANT, getCurrencySymbol } from '../core/accountForms';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -310,11 +309,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
         ) : (
           <div className="space-y-3">
             {evaluatedBills.map((bill) => {
-              const statusKey: SubscriptionPaymentStatus = BILL_STATUS_LABELS[bill.currentStatus]
-                ? bill.currentStatus
-                : 'UPCOMING_SAFE';
-              const statusVariant = BILL_STATUS_LABELS[statusKey].variant;
-              const cadenceKey: SubscriptionCadence = CADENCE_LABELS[bill.cadence]
+              const cadenceKey: SubscriptionCadence = BILL_CADENCES.includes(bill.cadence)
                 ? bill.cadence
                 : 'monthly';
               const isOverdue = bill.currentStatus === 'OVERDUE';
@@ -353,8 +348,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                   >
                     <Pencil className="w-4 h-4" aria-hidden="true" />
                   </button>
-                        <Badge variant={statusVariant} size="sm">
-                          {t(`subscriptions.status.${statusKey.toLowerCase()}`)}
+                        <Badge variant={BILL_STATUS_VARIANT[bill.currentStatus]} size="sm">
+                          {t(`subscriptions.status.${bill.currentStatus.toLowerCase()}`)}
                         </Badge>
                       </div>
 
@@ -460,13 +455,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                 onChange={(e) => setCadence(e.target.value as SubscriptionCadence)}
                 className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
               >
-                <option value="weekly">{t('subscriptions.cadence.weekly')}</option>
-                <option value="biweekly">{t('subscriptions.cadence.biweekly')}</option>
-                <option value="monthly">{t('subscriptions.cadence.monthly')}</option>
-                <option value="bimonthly">{t('subscriptions.cadence.bimonthly')}</option>
-                <option value="quarterly">{t('subscriptions.cadence.quarterly')}</option>
-                <option value="semi_annually">{t('subscriptions.cadence.semi_annually')}</option>
-                <option value="annually">{t('subscriptions.cadence.annually')}</option>
+                {BILL_CADENCES.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`subscriptions.cadence.${c}`)}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

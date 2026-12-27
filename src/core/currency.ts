@@ -3,13 +3,10 @@
  *
  * Core Financial Precision Engine for Keroo.
  * Strict integer-cent arithmetic (C in Z) with zero floating-point drift.
- * Pure BigInt-based remainder thresholding for half-up and half-even rounding.
  */
 
 import type { SupportedCurrency, SupportedLocale } from '../types';
 export type { Cents } from '../types';
-
-export type RoundingMode = 'half-up' | 'half-even';
 
 export interface CurrencyFormatOptions {
   showSign?: boolean;
@@ -68,128 +65,6 @@ export function assertPositiveCents(cents: number, context = 'monetary operation
   }
 }
 
-export function isIntegerCents(val: unknown): val is number {
-  return typeof val === 'number' && Number.isSafeInteger(val);
-}
-
-// ============================================================================
-// Exact Integer Cents Arithmetic
-// ============================================================================
-
-export function addCents(a: number, b: number): number {
-  assertIntegerCents(a, 'addCents: operand a');
-  assertIntegerCents(b, 'addCents: operand b');
-  const result = a + b;
-  assertIntegerCents(result, 'addCents: result');
-  return result;
-}
-
-export function subCents(a: number, b: number): number {
-  assertIntegerCents(a, 'subCents: operand a');
-  assertIntegerCents(b, 'subCents: operand b');
-  const result = a - b;
-  assertIntegerCents(result, 'subCents: result');
-  return result;
-}
-
-/**
- * Multiplies an integer cents amount by an integer ratio (numerator / denominator)
- * with deterministic BigInt-based integer rounding ('half-up' or 'half-even').
- * Zero intermediate floating-point drift.
- */
-export function mulCentsRatio(
-  cents: number,
-  numerator: number,
-  denominator: number,
-  roundingMode: RoundingMode = 'half-up'
-): number {
-  assertIntegerCents(cents, 'mulCentsRatio: cents');
-  assertIntegerCents(numerator, 'mulCentsRatio: numerator');
-  assertIntegerCents(denominator, 'mulCentsRatio: denominator');
-
-  if (denominator === 0) {
-    throw new RangeError('[CurrencyError] Division by zero in mulCentsRatio');
-  }
-
-  if (cents === 0 || numerator === 0) {
-    return 0;
-  }
-
-  // Use BigInt for exact precision without float rounding
-  const bigP = BigInt(cents) * BigInt(numerator);
-  const bigD = BigInt(denominator);
-
-  const isNegative = (bigP < 0n) !== (bigD < 0n);
-  const absP = bigP < 0n ? -bigP : bigP;
-  const absD = bigD < 0n ? -bigD : bigD;
-
-  let quotient = absP / absD;
-  const remainder = absP % absD;
-  const twoRemainder = 2n * remainder;
-
-  if (twoRemainder > absD) {
-    quotient += 1n;
-  } else if (twoRemainder === absD) {
-    if (roundingMode === 'half-up') {
-      quotient += 1n;
-    } else {
-      // Banker's rounding (half-even): round to nearest even quotient
-      if (quotient % 2n !== 0n) {
-        quotient += 1n;
-      }
-    }
-  }
-
-  const resultBig = isNegative ? -quotient : quotient;
-  const resultNum = Number(resultBig);
-  assertIntegerCents(resultNum, 'mulCentsRatio: result');
-  return resultNum;
-}
-
-export function divCents(
-  cents: number,
-  divisor: number,
-  roundingMode: RoundingMode = 'half-up'
-): number {
-  return mulCentsRatio(cents, 1, divisor, roundingMode);
-}
-
-export function sumCents(centsArray: number[]): number {
-  const total = centsArray.reduce((acc, c, idx) => {
-    assertIntegerCents(c, `sumCents: element at index ${idx}`);
-    return acc + c;
-  }, 0);
-  if (!Number.isSafeInteger(total)) {
-    throw new RangeError(`[CurrencyError] sumCents: result ${total} exceeds the safe integer range`);
-  }
-  return total;
-}
-
-export function absCents(cents: number): number {
-  assertIntegerCents(cents, 'absCents: cents');
-  return Math.abs(cents);
-}
-
-export function minCents(...cents: number[]): number {
-  if (cents.length === 0) {
-    throw new TypeError('minCents requires at least one argument');
-  }
-  for (const c of cents) {
-    assertIntegerCents(c, 'minCents');
-  }
-  return Math.min(...cents);
-}
-
-export function maxCents(...cents: number[]): number {
-  if (cents.length === 0) {
-    throw new TypeError('maxCents requires at least one argument');
-  }
-  for (const c of cents) {
-    assertIntegerCents(c, 'maxCents');
-  }
-  return Math.max(...cents);
-}
-
 // ============================================================================
 // Locale-derived defaults
 // ============================================================================
@@ -232,8 +107,6 @@ export function formatCurrency(
 
   return formatted;
 }
-
-export const formatCurrencyCents = formatCurrency;
 
 // ============================================================================
 // Parsing
@@ -369,5 +242,3 @@ export function parseCurrencyToCents(
   assertIntegerCents(totalCents, 'parseCurrencyToCents: result');
   return totalCents;
 }
-
-export const parseCurrencyInputToCents = parseCurrencyToCents;

@@ -4,8 +4,7 @@
  * Brazilian Credit Card Installment Engine for Keroo.
  * Handles 1x-24x statement projections, month-end date clamping,
  * exact cent-remainder allocation to the 1st installment (sum conservation),
- * Tabela Price compound interest amortization, upfront surcharge fees,
- * and 6-24 month visual timeline projections.
+ * Tabela Price compound interest amortization and upfront surcharge fees.
  */
 
 import type {
@@ -49,27 +48,6 @@ export interface TabelaPriceSchedule {
     interestCents: Cents;
     remainingPrincipalCents: Cents;
   }[];
-}
-
-export interface InstallmentTimelineItem {
-  planId: string;
-  description: string;
-  index: number;
-  totalInstallments: number;
-  amountCents: Cents;
-  principalCents: Cents;
-  interestCents: Cents;
-  dueDate: ISODate;
-  isPaid: boolean;
-}
-
-export interface InstallmentTimelineMonth {
-  yearMonth: YearMonth;
-  totalAmountCents: Cents;
-  totalPrincipalCents: Cents;
-  totalInterestCents: Cents;
-  activeInstallmentsCount: number;
-  items: InstallmentTimelineItem[];
 }
 
 // ============================================================================
@@ -529,85 +507,4 @@ export function createInstallmentPlan(params: CreateInstallmentPlanParams): Inst
     installments: scheduleItems,
     createdAt,
   };
-}
-
-// ============================================================================
-// Multi-Month Timeline Projection (6 to 24 Months)
-// ============================================================================
-
-/**
- * Projects installment obligations across consecutive future months (e.g. 6 to 24 months).
- * Used for visual graphs, relief month detection, and cash-flow pacing.
- */
-export function projectInstallmentTimeline(
-  plans: InstallmentPlan[],
-  startMonth: YearMonth,
-  numMonths = 24
-): InstallmentTimelineMonth[] {
-  if (!Number.isInteger(numMonths) || numMonths < 1) {
-    throw new RangeError(`[InstallmentsError] numMonths must be >= 1, received: ${numMonths}`);
-  }
-
-  const { year: baseYear, month: baseMonth } = parseYearMonth(startMonth);
-  const result: InstallmentTimelineMonth[] = [];
-
-  for (let m = 0; m < numMonths; m++) {
-    const { year, month } = addMonths(baseYear, baseMonth, m);
-    const targetYearMonth = formatYearMonth(year, month);
-
-    let totalAmount = 0;
-    let totalPrincipal = 0;
-    let totalInterest = 0;
-    const items: InstallmentTimelineItem[] = [];
-
-    for (const plan of plans) {
-      for (const inst of plan.installments) {
-        if (inst.statementMonth === targetYearMonth) {
-          totalAmount += inst.amountCents;
-          totalPrincipal += inst.principalCents;
-          totalInterest += inst.interestCents;
-          items.push({
-            planId: plan.id,
-            description: plan.description,
-            index: inst.index,
-            totalInstallments: plan.totalInstallments,
-            amountCents: inst.amountCents,
-            principalCents: inst.principalCents,
-            interestCents: inst.interestCents,
-            dueDate: inst.dueDate,
-            isPaid: inst.isPaid,
-          });
-        }
-      }
-    }
-
-    result.push({
-      yearMonth: targetYearMonth,
-      totalAmountCents: totalAmount,
-      totalPrincipalCents: totalPrincipal,
-      totalInterestCents: totalInterest,
-      activeInstallmentsCount: items.length,
-      items,
-    });
-  }
-
-  return result;
-}
-
-/**
- * Returns total installment obligations in cents for a given statement month.
- */
-export function getInstallmentObligationForMonth(
-  plans: InstallmentPlan[],
-  targetYearMonth: YearMonth
-): Cents {
-  let sum = 0;
-  for (const plan of plans) {
-    for (const inst of plan.installments) {
-      if (inst.statementMonth === targetYearMonth && !inst.isPaid) {
-        sum += inst.amountCents;
-      }
-    }
-  }
-  return sum;
 }

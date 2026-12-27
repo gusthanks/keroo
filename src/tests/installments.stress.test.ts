@@ -7,7 +7,6 @@
  * 2. Month-end closing-day clamping from 2024 (leap year) through 2027.
  * 3. Statement closing cutoff mapping and due-date computation.
  * 4. Tabela Price (French amortization) and flat surcharge in exact integer cents.
- * 5. 24-month timeline projection with concurrent overlapping plans.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -20,9 +19,6 @@ import {
   allocateInstallmentCents,
   calculateTabelaPrice,
   calculateFlatSurcharge,
-  createInstallmentPlan,
-  projectInstallmentTimeline,
-  getInstallmentObligationForMonth,
 } from '../core/installments';
 
 describe('Installments engine stress tests', () => {
@@ -452,130 +448,6 @@ describe('Installments engine stress tests', () => {
       const resBoth = calculateFlatSurcharge(100000, { percent: 5, fixedFeeCents: 1500 });
       expect(resBoth.surchargeCents).toBe(6500);
       expect(resBoth.totalAmountCents).toBe(106500);
-    });
-  });
-
-  // =========================================================================
-  // 5. 24-Month Visual Timeline Projections
-  // =========================================================================
-  describe('24-Month Timeline Multi-Plan Projections', () => {
-    it('accurately projects concurrent overlapping plans across 24 consecutive months', () => {
-      // Plan 1: 3x, R$ 300,00, purchase 2026-01-10 (closing 15, due 25) -> lands on '2026-01', '2026-02', '2026-03'
-      const plan1 = createInstallmentPlan({
-        id: 'plan_1',
-        accountId: 'acc_nubank',
-        description: 'Supermarket 3x',
-        principalCents: 30000,
-        totalInstallments: 3,
-        purchaseDate: '2026-01-10',
-        closingDay: 15,
-        dueDay: 25,
-      });
-
-      // Plan 2: 6x, R$ 600,00, purchase 2026-02-16 (after closing 15) -> lands on '2026-03' to '2026-08'
-      const plan2 = createInstallmentPlan({
-        id: 'plan_2',
-        accountId: 'acc_nubank',
-        description: 'Smartphone 6x',
-        principalCents: 60000,
-        totalInstallments: 6,
-        purchaseDate: '2026-02-16',
-        closingDay: 15,
-        dueDay: 25,
-      });
-
-      // Plan 3: 12x with 1.99% interest, R$ 1.200,00, purchase 2026-01-01 -> lands on '2026-01' to '2026-12'
-      const plan3 = createInstallmentPlan({
-        id: 'plan_3',
-        accountId: 'acc_nubank',
-        description: 'Laptop 12x with interest',
-        principalCents: 120000,
-        totalInstallments: 12,
-        purchaseDate: '2026-01-01',
-        closingDay: 15,
-        dueDay: 25,
-        interestType: 'compound_monthly',
-        monthlyInterestRate: 0.0199,
-      });
-
-      // Plan 4: 24x, R$ 2.400,00, purchase 2026-01-01 -> lands on '2026-01' to '2027-12'
-      const plan4 = createInstallmentPlan({
-        id: 'plan_4',
-        accountId: 'acc_nubank',
-        description: 'Sofa 24x',
-        principalCents: 240000,
-        totalInstallments: 24,
-        purchaseDate: '2026-01-01',
-        closingDay: 15,
-        dueDay: 25,
-      });
-
-      const plans = [plan1, plan2, plan3, plan4];
-
-      const timeline = projectInstallmentTimeline(plans, '2026-01', 24);
-
-      // Verify length is exactly 24 months
-      expect(timeline).toHaveLength(24);
-
-      // Verify months are strictly consecutive
-      expect(timeline[0].yearMonth).toBe('2026-01');
-      expect(timeline[11].yearMonth).toBe('2026-12');
-      expect(timeline[12].yearMonth).toBe('2027-01');
-      expect(timeline[23].yearMonth).toBe('2027-12');
-
-      // Month-by-month invariant checks
-      let cumulativeTimelineTotal = 0;
-
-      for (let m = 0; m < 24; m++) {
-        const monthData = timeline[m];
-        const ym = monthData.yearMonth;
-
-        // 1. Math consistency: totalAmount === totalPrincipal + totalInterest
-        expect(monthData.totalAmountCents).toBe(monthData.totalPrincipalCents + monthData.totalInterestCents);
-
-        // 2. Active count matches items array length
-        expect(monthData.activeInstallmentsCount).toBe(monthData.items.length);
-
-        // 3. Direct obligation lookup matches timeline projection
-        const directObligation = getInstallmentObligationForMonth(plans, ym);
-        expect(monthData.totalAmountCents).toBe(directObligation);
-
-        cumulativeTimelineTotal += monthData.totalAmountCents;
-      }
-
-      // 4. Total paid across all 24 months strictly equals sum of all plans' total amounts
-      const expectedTotalAcrossAllPlans =
-        plan1.totalAmountCents + plan2.totalAmountCents + plan3.totalAmountCents + plan4.totalAmountCents;
-      expect(cumulativeTimelineTotal).toBe(expectedTotalAcrossAllPlans);
-
-      // 5. Active plans count checks for specific months:
-      // Month 0 (2026-01): Plan 1, Plan 3, Plan 4 active (3 plans)
-      expect(timeline[0].activeInstallmentsCount).toBe(3);
-
-      // Month 1 (2026-02): Plan 1, Plan 3, Plan 4 active (3 plans)
-      expect(timeline[1].activeInstallmentsCount).toBe(3);
-
-      // Month 2 (2026-03): Plan 1 (last), Plan 2 (1st), Plan 3, Plan 4 active (4 plans - PEAK)
-      expect(timeline[2].activeInstallmentsCount).toBe(4);
-
-      // Month 3 (2026-04): Plan 1 finished! Plan 2, Plan 3, Plan 4 active (3 plans - RELIEF)
-      expect(timeline[3].activeInstallmentsCount).toBe(3);
-      expect(timeline[3].totalAmountCents).toBeLessThan(timeline[2].totalAmountCents);
-
-      // Month 8 (2026-09): Plan 2 finished in 2026-08! Plan 3, Plan 4 active (2 plans - RELIEF)
-      expect(timeline[8].activeInstallmentsCount).toBe(2);
-
-      // Month 12 (2027-01): Plan 3 finished in 2026-12! Only Plan 4 active (1 plan)
-      expect(timeline[12].activeInstallmentsCount).toBe(1);
-
-      // Month 23 (2027-12): Plan 4 active (1 plan)
-      expect(timeline[23].activeInstallmentsCount).toBe(1);
-    });
-
-    it('throws RangeError if numMonths is less than 1 or not an integer', () => {
-      expect(() => projectInstallmentTimeline([], '2026-01', 0)).toThrow(RangeError);
-      expect(() => projectInstallmentTimeline([], '2026-01', -5)).toThrow(RangeError);
-      expect(() => projectInstallmentTimeline([], '2026-01', 12.5)).toThrow(RangeError);
     });
   });
 });

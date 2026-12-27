@@ -5,7 +5,7 @@
  * 1. Insert and read back a valid entity in every one of the 14 tables.
  * 2. Compound indexes: [categoryId+yearMonth] on monthly_envelopes,
  *    [accountId+date] on transactions, [paymentStatus+nextDueDate] on recurring_bills.
- * 3. resetToCleanSlate purges all user data and restores the pristine clean slate.
+ * 3. seedCleanSlate purges all user data and restores the pristine clean slate.
  * 4. Integer-cent invariant: the monetary validation hooks reject fractional cents
  *    on accounts, envelopes, recurring bills, piggy banks and split expenses.
  */
@@ -13,8 +13,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { KerooDatabase } from '../db';
 import {
+  seedCleanSlate,
   seedDemoData,
-  resetToCleanSlate,
 } from '../db/seed';
 import type {
   Account,
@@ -391,9 +391,9 @@ describe('Dexie database stress tests: tables, indexes, reset and integer cents'
   });
 
   // =========================================================================
-  // TASK 3: Verification of resetToCleanSlate complete purge
+  // TASK 3: Verification of seedCleanSlate complete purge
   // =========================================================================
-  describe('Task 3: Verification that resetToCleanSlate Completely Purges State', () => {
+  describe('Task 3: Verification that seedCleanSlate Completely Purges State', () => {
     it('completely purges all transactions, accounts, envelopes, split tabs, piggy banks, rules and restores pristine state', async () => {
       // 1. First, populate full rich demo data
       await seedDemoData(db, 'pt-BR', 'BRL', 'DirtyPet');
@@ -430,8 +430,8 @@ describe('Dexie database stress tests: tables, indexes, reset and integer cents'
       expect(await db.piggy_banks.count()).toBeGreaterThan(0);
       expect(await db.auto_rules.count()).toBeGreaterThan(0);
 
-      // 3. Execute resetToCleanSlate
-      await resetToCleanSlate(db, 'en-US', 'USD', 'PristineKeroo');
+      // 3. Execute seedCleanSlate
+      await seedCleanSlate(db, 'en-US', 'USD', 'PristineKeroo');
 
       // 4. Assert 100% clean-slate invariants:
       // Zero operational financial activity
