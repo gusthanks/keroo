@@ -16,6 +16,7 @@ import {
 import { formatCurrency, defaultCurrencyFor, parseCurrencyToCents } from '../core/currency';
 import { diffCalendarDays, getLocalTodayISO } from '../core/dates';
 import { selectRadarBills } from '../core/accountForms';
+import { ensureAccount } from '../db/records';
 import { evaluateBackupReminder, readLastBackupAt } from '../core/backup';
 import { useSync } from '../components/sync';
 import { Button } from '../components/common/Button';
@@ -78,12 +79,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate, onQuic
 
   const pay = async (bill: RecurringBill) => {
     if (busyBill) return;
-    const accountId = accounts.find((a) => a.id === bill.paymentAccountId && !a.isArchived)?.id
-      ?? accounts.find((a) => !a.isArchived)?.id;
-    if (!accountId) return setError(t('home.err_no_account'));
     setBusyBill(bill.id);
     setError(null);
     try {
+      const accountId =
+        accounts.find((a) => a.id === bill.paymentAccountId && !a.isArchived)?.id ??
+        (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
       await handleBillPaymentAction({
         bill,
         paymentDate: today,

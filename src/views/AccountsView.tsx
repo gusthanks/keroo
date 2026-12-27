@@ -574,13 +574,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
     <div className="space-y-6">
       {/* Top Header & Actions Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl font-semibold text-text-primary tracking-tight">
             {t('nav.accounts')}
           </h2>
         </div>
 
-        <div className="flex items-center gap-2 self-stretch sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto">
           <Button
             variant="outline"
             size="sm"
@@ -648,10 +648,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                 </span>
                 {ACCOUNT_TYPE_ICONS[typeKey]}
               </div>
-              <span className="text-[11px] text-text-secondary mt-1 block truncate">
-                {t(`accounts.type.${typeKey}`)}
-              </span>
-              <button
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-text-secondary block truncate">
+                  {t(`accounts.type.${typeKey}`)}
+                </span>
+                <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -662,6 +663,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                   >
                     <Pencil className="w-4 h-4" aria-hidden="true" />
                   </button>
+              </div>
             </div>
           );
         })}
@@ -689,11 +691,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-border-subtle text-text-secondary uppercase text-[10px] tracking-wider">
+                <tr className="border-b border-border-subtle text-text-secondary text-xs">
                   <th className="py-2.5 px-3">{t('common.date')}</th>
                   <th className="py-2.5 px-3">{t('common.payee_description')}</th>
-                  <th className="py-2.5 px-3">{t('common.account')}</th>
-                  <th className="py-2.5 px-3">{t('common.category')}</th>
+                  <th className="hidden sm:table-cell py-2.5 px-3">{t('common.account')}</th>
+                  <th className="hidden sm:table-cell py-2.5 px-3">{t('common.category')}</th>
                   <th className="py-2.5 px-3 text-right">{t('common.value')}</th>
                 </tr>
               </thead>
@@ -713,11 +715,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
 
                   return (
                     <tr key={tx.id} className="hover:bg-surface-hover/50 transition-colors">
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-text-secondary whitespace-nowrap">
+                      <td className="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">
                         {formatDateForLocale(tx.date, language)}
                       </td>
-                      <td className="py-2.5 px-3 font-medium text-text-primary max-w-xs truncate">
-                        {canDeleteTransaction(tx) || tx.installmentPlanId || tx.subscriptionId || tx.piggyBankId ? (
+                      <td className="py-2.5 px-3 font-medium text-text-primary max-w-[10rem] sm:max-w-xs truncate">
+                        {canDeleteTransaction(tx) || tx.installmentPlanId || tx.subscriptionId || tx.type === 'transfer' ? (
                           <button
                             type="button"
                             onClick={() => openTransaction(tx)}
@@ -737,16 +739,16 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-text-secondary">
+                      <td className="hidden sm:table-cell py-2.5 px-3 whitespace-nowrap text-text-secondary">
                         {accName}
                       </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="hidden sm:table-cell py-2.5 px-3 whitespace-nowrap">
                         <Badge variant="neutral" size="sm">
                           {catName}
                         </Badge>
                       </td>
                       <td
-                        className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${
+                        className={`py-2.5 px-3 text-right tabular-nums font-semibold whitespace-nowrap ${
                           isIncome ? 'text-success' : 'text-text-primary'
                         }`}
                       >
@@ -983,13 +985,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-text-secondary">{t('common.date')}</dt>
-                <dd className="font-mono tabular-nums text-text-primary">
+                <dd className="tabular-nums text-text-primary">
                   {formatDateForLocale(transferDetail.date, language)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-text-secondary">{t('common.value')}</dt>
-                <dd className="font-mono tabular-nums font-semibold text-text-primary">
+                <dd className="tabular-nums font-semibold text-text-primary">
                   {formatCurrency(
                     transferDetail.amountCents,
                     accountMap.get(transferDetail.accountId)?.currency || currency,

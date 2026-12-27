@@ -8,8 +8,6 @@ import type {
 } from '../types';
 import {
   createInstallmentPlan,
-  projectInstallmentTimeline,
-  type InstallmentTimelineMonth,
 } from '../core/installments';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
 import { getLocalTodayISO, getLocalYearMonth, formatDateForLocale } from '../core/dates';
@@ -29,6 +27,8 @@ import {
   Pencil,
 } from 'lucide-react';
 import type { Account } from '../types';
+import { committedInstallments, monthEntries, shiftMonth, sumEntries } from '../core/spending';
+import { monthName } from '../components/common/MonthSwitcher';
 import { removeAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
 
@@ -44,11 +44,12 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
   // Queries
   const allAccounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const installmentPlans = useLiveQuery(() => db.installment_plans.toArray(), [], []);
+  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
 
   // Filter credit card accounts
   const [managed, setManaged] = useState<Account | null>(null);
   const creditCards = useMemo(() => {
-    return allAccounts.filter((a) => a.type === 'credit_card' && !a.isArchived && !a.isArchived);
+    return allAccounts.filter((a) => a.type === 'credit_card' && !a.isArchived);
   }, [allAccounts]);
 
   // Modal State
@@ -64,14 +65,16 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
   const [planError, setPlanError] = useState<string | null>(null);
   const [selectedMonthsProjection, setSelectedMonthsProjection] = useState<number>(12);
 
-  // Installment Timeline Projections (6 to 24 months)
-  const timeline: InstallmentTimelineMonth[] = useMemo(() => {
-    return projectInstallmentTimeline(
-      installmentPlans,
-      currentYearMonth,
-      selectedMonthsProjection
-    );
-  }, [installmentPlans, currentYearMonth, selectedMonthsProjection]);
+  // What each coming month takes: one parcel per month from the month of the purchase, as on Home.
+  const timeline = useMemo(
+    () =>
+      Array.from({ length: selectedMonthsProjection }, (_, i) => {
+        const yearMonth = shiftMonth(currentYearMonth, i);
+        const items = monthEntries([], installmentPlans, yearMonth);
+        return { yearMonth, items, totalAmountCents: sumEntries(items) };
+      }),
+    [installmentPlans, currentYearMonth, selectedMonthsProjection]
+  );
 
   // Find max monthly commitment for progress scaling
   const maxMonthLiabilityCents = useMemo(() => {
@@ -176,7 +179,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl font-semibold text-text-primary tracking-tight flex items-center gap-2">
             <CreditCardIcon className="w-5 h-5 text-brand" />
             <span>{t('nav.credit_cards')}</span>
@@ -214,11 +217,18 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {creditCards.map((card) => {
-            const limitCents = card.creditLimitCents || 500000;
-            const currentDebtCents = Math.abs(Math.min(0, card.currentBalanceCents));
-            const availableLimitCents = Math.max(0, limitCents - currentDebtCents);
-            const usagePercent = limitCents > 0 ? (currentDebtCents / limitCents) * 100 : 0;
-
+            const monthCents = sumEntries(
+              monthEntries(
+                transactions.filter((tx) => tx.accountId === card.id),
+                installmentPlans.filter((p) => p.accountId === card.id),
+                currentYearMonth
+              )
+            );
+            const laterCents = committedInstallments(
+              installmentPlans.filter((p) => p.accountId === card.id),
+              currentYearMonth,
+              24
+            ).reduce((sum, m) => sum + m.cents, 0);
             return (
               <Card key={card.id} hoverable className="space-y-4">
                 <div className="flex items-start justify-between">
@@ -249,32 +259,20 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                   </button>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-text-secondary">{t('credit_cards.statement_used')}</span>
-                    <span className="font-mono tabular-nums font-semibold text-danger">
-                      {formatCurrency(currentDebtCents, currency, language)}
-                    </span>
+                <dl className="grid grid-cols-2 gap-3 tabular-nums">
+                  <div>
+                    <dt className="text-xs text-text-secondary">{t('credit_cards.this_month')}</dt>
+                    <dd className="text-lg font-semibold text-text-primary">
+                      {formatCurrency(monthCents, currency, language)}
+                    </dd>
                   </div>
-                  <ProgressBar
-                    value={currentDebtCents}
-                    max={limitCents}
-                    variant={usagePercent > 80 ? 'danger' : 'brand'}
-                    size="sm"
-                  />
-                  <div className="flex justify-between text-[11px] text-text-secondary">
-                    <span>
-                      {t('credit_cards.limit_label', {
-                        amount: formatCurrency(limitCents, currency, language),
-                      })}
-                    </span>
-                    <span className="text-success font-medium">
-                      {t('credit_cards.available_label', {
-                        amount: formatCurrency(availableLimitCents, currency, language),
-                      })}
-                    </span>
+                  <div>
+                    <dt className="text-xs text-text-secondary">{t('credit_cards.later_months')}</dt>
+                    <dd className="text-lg font-semibold text-text-primary">
+                      {formatCurrency(laterCents, currency, language)}
+                    </dd>
                   </div>
-                </div>
+                </dl>
               </Card>
             );
           })}
@@ -295,7 +293,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                   key={m}
                   type="button"
                   onClick={() => setSelectedMonthsProjection(m)}
-                  className={`px-2.5 py-1 text-xs font-mono rounded-lg border transition-colors ${
+                  className={`px-2.5 py-1 text-xs tabular-nums rounded-lg border transition-colors ${
                     selectedMonthsProjection === m
                       ? 'bg-brand-subtle border-brand text-brand-text font-medium'
                       : 'border-border-subtle hover:bg-surface-hover text-text-secondary'
@@ -329,20 +327,20 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono text-xs font-semibold text-text-primary">
-                        {month.yearMonth}
+                      <span className="text-xs font-semibold text-text-primary">
+                        {monthName(month.yearMonth, language)} {month.yearMonth.slice(0, 4)}
                         {isCurrent && (
-                          <span className="ml-1.5 text-[10px] text-brand uppercase font-sans">
+                          <span className="ml-1.5 text-[10px] text-brand">
                             {t('credit_cards.current_month')}
                           </span>
                         )}
                       </span>
                       <span className="text-[11px] text-text-secondary">
-                        {t('credit_cards.installments_count', { count: month.activeInstallmentsCount })}
+                        {t('credit_cards.installments_count', { count: month.items.length })}
                       </span>
                     </div>
 
-                    <div className="text-base font-semibold font-mono tabular-nums text-text-primary mb-2">
+                    <div className="text-base font-semibold tabular-nums text-text-primary mb-2">
                       {formatCurrency(month.totalAmountCents, currency, language)}
                     </div>
 
@@ -355,14 +353,14 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
 
                     {month.items.length > 0 && (
                       <div className="mt-3 pt-2 border-t border-border-subtle/60 space-y-1">
-                        {month.items.slice(0, 3).map((item, idx) => (
+                        {month.items.slice(0, 3).map((item) => (
                           <div
-                            key={idx}
+                            key={item.key}
                             className="flex items-center justify-between text-[11px] text-text-secondary"
                           >
-                            <span className="truncate max-w-[120px]">{item.description}</span>
-                            <span className="font-mono tabular-nums text-text-primary">
-                              {item.index}/{item.totalInstallments} • {formatCurrency(item.amountCents, currency, language)}
+                            <span className="truncate max-w-[120px]">{item.payee}</span>
+                            <span className="tabular-nums text-text-primary">
+                              {item.installment?.index}/{item.installment?.total} • {formatCurrency(item.amountCents, currency, language)}
                             </span>
                           </div>
                         ))}
@@ -389,7 +387,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-border-subtle text-text-secondary uppercase text-[10px] tracking-wider">
+                <tr className="border-b border-border-subtle text-text-secondary text-xs">
                   <th className="py-2.5 px-3">{t('credit_cards.col_purchase')}</th>
                   <th className="py-2.5 px-3">{t('common.date')}</th>
                   <th className="py-2.5 px-3">{t('credit_cards.col_installments')}</th>
@@ -406,13 +404,13 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                       <td className="py-2.5 px-3 font-medium text-text-primary">
                         {plan.description}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-text-secondary whitespace-nowrap">
+                      <td className="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">
                         {formatDateForLocale(plan.purchaseDate, language)}
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums">
+                      <td className="py-2.5 px-3 tabular-nums">
                         {plan.totalInstallments}x
                       </td>
-                      <td className="py-2.5 px-3 font-mono tabular-nums font-medium">
+                      <td className="py-2.5 px-3 tabular-nums font-medium">
                         {formatCurrency(plan.totalAmountCents, currency, language)}
                       </td>
                       <td className="py-2.5 px-3">
@@ -420,7 +418,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                           {plan.interestType === 'none' ? t('credit_cards.no_interest') : t('credit_cards.price_table')}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                      <td className="py-2.5 px-3 text-right tabular-nums font-semibold">
                         {formatCurrency(p1, currency, language)}
                       </td>
                     </tr>

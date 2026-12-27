@@ -120,6 +120,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Native controls (select, date picker, scrollbars) follow the app theme. */
 html.dark {
   color-scheme: dark;

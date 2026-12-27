@@ -170,7 +170,7 @@ describe('Keroo Application Views Suite', () => {
   it('renders SubscriptionsView with annual impact banner and bill items', async () => {
     renderWithI18n(<SubscriptionsView currency="BRL" />);
 
-    expect(await screen.findByRole('heading', { level: 2, name: /assinaturas/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /a vencer/i })).toBeInTheDocument();
     expect(screen.getByText(/Impacto Anualizado Total/i)).toBeInTheDocument();
     expect(screen.getByText(/Equivalente Mensal Médio/i)).toBeInTheDocument();
     expect(screen.getByText(/Nova Assinatura \/ Boleto/i)).toBeInTheDocument();

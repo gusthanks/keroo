@@ -196,7 +196,7 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl font-semibold text-text-primary tracking-tight flex items-center gap-2">
             <Users className="w-5 h-5 text-brand" />
             <span>{t('nav.split')}</span>
@@ -290,12 +290,12 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
                   >
                     {t('manage.edit', { name: activeContact!.name })}
                   </button>
-                  <span className="text-xs font-medium text-text-secondary uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-text-secondary block">
                     {t('split.balance_with', { name: activeContact.name })}
                   </span>
 
                   <div className="flex items-center gap-2.5 mt-1">
-                    <span className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-text-primary">
+                    <span className="text-2xl sm:text-3xl font-bold tabular-nums text-text-primary">
                       {bilateralBalance.direction === 'SETTLED' ? (
                         formatCurrency(0, currency, language)
                       ) : (
@@ -370,17 +370,17 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-border-subtle text-text-secondary uppercase text-[10px] tracking-wider">
+                    <tr className="border-b border-border-subtle text-text-secondary text-xs">
                       <th className="py-2.5 px-3">{t('common.date')}</th>
                       <th className="py-2.5 px-3">{t('common.description')}</th>
-                      <th className="py-2.5 px-3">{t('split.col_paid_by')}</th>
+                      <th className="hidden sm:table-cell py-2.5 px-3">{t('split.col_paid_by')}</th>
                       <th className="py-2.5 px-3 text-right">{t('split.col_total')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle/50">
                     {contactHistory.map((item) => (
                       <tr key={item.id} className="hover:bg-surface-hover/50 transition-colors">
-                        <td className="py-2.5 px-3 font-mono tabular-nums text-text-secondary whitespace-nowrap">
+                        <td className="py-2.5 px-3 tabular-nums text-text-secondary whitespace-nowrap">
                           {item.date}
                         </td>
                         <td className="py-2.5 px-3 font-medium text-text-primary">
@@ -400,10 +400,10 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
                             </button>
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-text-secondary whitespace-nowrap">
+                        <td className="hidden sm:table-cell py-2.5 px-3 text-text-secondary whitespace-nowrap">
                           {item.paidBy}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right tabular-nums font-semibold whitespace-nowrap">
                           {formatCurrency(item.totalCents, currency, language)}
                         </td>
                       </tr>
@@ -502,7 +502,7 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
         <div className="space-y-4">
           <p className="text-sm text-text-secondary leading-relaxed">
             {t('split.settle_desc_pre')}{' '}
-            <strong className="text-text-primary font-mono tabular-nums">
+            <strong className="text-text-primary tabular-nums">
               {bilateralBalance &&
                 formatCurrency(bilateralBalance.settlementAmountCents, currency, language)}
             </strong>

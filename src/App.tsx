@@ -62,14 +62,8 @@ const MainAppContent: React.FC = () => {
     []
   );
   const mascot = useLiveQuery(() => db.keroo_state.get('current'));
-  const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const allMonthTransactions = useLiveQuery(
     () => db.transactions.where('date').startsWith(currentYearMonth).toArray(),
-    [currentYearMonth],
-    []
-  );
-  const envelopes = useLiveQuery(
-    () => db.monthly_envelopes.where('yearMonth').equals(currentYearMonth).toArray(),
     [currentYearMonth],
     []
   );
@@ -160,38 +154,22 @@ const MainAppContent: React.FC = () => {
     }
     const expenses = sumEntries(monthEntries(allMonthTransactions, plans, currentYearMonth));
 
-    let budget = 0;
-    let overspent = 0;
-    for (const env of envelopes) {
-      budget += env.assignedCents;
-      if (env.availableCents < 0) overspent += 1;
-    }
-
-    let liquid = 0;
-    let checking = 0;
-    for (const acc of accounts) {
-      if (acc.isArchived) continue;
-      if (acc.type === 'checking' || acc.type === 'cash')
-        liquid += acc.currentBalanceCents;
-      if (acc.type === 'checking') checking += acc.currentBalanceCents;
-    }
+    const budget = settings?.monthlyLimitCents ?? 0;
 
     const metrics: KerooMetrics = {
       lastInteractionDays: 0,
       overdueBillsCount: overdue,
       dueSoonBillsCount: dueSoon,
       upcomingBills3DaysCount: dueSoon,
-      overspentEnvelopesCount: overspent,
       monthExpensesCents: expenses,
       monthBudgetCents: budget,
+      overspentEnvelopesCount: 0,
       monthIncomeCents: income,
-      liquidCashCents: liquid,
-      checkingBalanceCents: checking,
       committedBillsNext30DaysCents: committedNext30,
     };
 
     return evaluateKerooMood(metrics).mood;
-  }, [recurringBills, today, allMonthTransactions, plans, currentYearMonth, envelopes, accounts]);
+  }, [recurringBills, today, allMonthTransactions, plans, currentYearMonth, settings?.monthlyLimitCents]);
 
   // Initial loading state while Dexie initializes
   if (settings === undefined) {

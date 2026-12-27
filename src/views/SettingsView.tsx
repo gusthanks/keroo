@@ -356,7 +356,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Top Header */}
-      <div>
+      <div className="hidden md:block">
         <h2 className="text-xl font-semibold text-text-primary tracking-tight flex items-center gap-2">
           <SettingsIcon className="w-5 h-5 text-brand" />
           <span>{t('settings.title')}</span>
@@ -825,7 +825,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="flex items-center justify-between text-[11px] text-text-secondary"
                   >
                     <span>{t(`settings.backup_tables.${table}`)}</span>
-                    <span className="font-mono tabular-nums text-text-primary">{count}</span>
+                    <span className="tabular-nums text-text-primary">{count}</span>
                   </li>
                 ))}
               </ul>

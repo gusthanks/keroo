@@ -17,6 +17,8 @@ import type {
 } from '../types';
 import { createInstallmentPlan, addMonths, formatISODate, parseISODate } from '../core/installments';
 import { addDaysToISODate, getCadenceMonthDelta } from '../core/subscriptions';
+import en from '../i18n/en-US.json';
+import pt from '../i18n/pt-BR.json';
 import { LedgerError, deleteTransaction, isPlainTransaction, updateTransaction } from './ledger';
 
 export interface ExpenseInput {
@@ -61,7 +63,7 @@ async function shift(db: KerooDatabase, accountId: string, deltaCents: Cents): P
 
 async function resolveAccount(
   db: KerooDatabase,
-  input: ExpenseInput,
+  input: Pick<ExpenseInput, 'method' | 'accountId'>,
   defaults: ExpenseDefaults
 ): Promise<Account> {
   const all = await db.accounts.toArray();
@@ -86,6 +88,10 @@ async function resolveAccount(
   await db.accounts.add(account);
   return account;
 }
+
+/** The account money moves through for this method, creating one if there is none. */
+export const ensureAccount = (db: KerooDatabase, method: PaymentMethod, defaults: ExpenseDefaults) =>
+  resolveAccount(db, { method }, defaults);
 
 export async function addExpense(
   db: KerooDatabase,
@@ -204,9 +210,24 @@ async function undoGoalMovement(db: KerooDatabase, row: Transaction): Promise<vo
   await db.transactions.delete(row.id);
 }
 
+/** Movements saved before rows carried the goal id: the payee is the goal, the note says which way. */
+async function asGoalMovement(db: KerooDatabase, row: Transaction): Promise<Transaction | null> {
+  if (row.type !== 'transfer' || row.transferTransactionId) return null;
+  const goal = await db.piggy_banks.where('name').equals(row.payee).first();
+  if (!goal) return null;
+  for (const dictionary of [en, pt]) {
+    const fill = (template: string) => template.replace('{name}', row.payee);
+    const deposit = row.notes === fill(dictionary.piggy_banks.deposit_note);
+    if (deposit || row.notes === fill(dictionary.piggy_banks.withdraw_note)) {
+      return { ...row, piggyBankId: goal.id, transferDirection: deposit ? 'out' : 'in' };
+    }
+  }
+  return null;
+}
+
 /** False only for old goal movements, which do not say which goal they belong to. */
 export function canRemoveEntry(row: Transaction): boolean {
-  return row.type !== 'transfer' || !!row.piggyBankId || !!row.transferTransactionId;
+  return row.type !== 'transfer' || !!row.piggyBankId || !!row.transferTransactionId || !!row.notes;
 }
 
 export async function removeEntry(db: KerooDatabase, transactionId: string): Promise<void> {
@@ -216,7 +237,12 @@ export async function removeEntry(db: KerooDatabase, transactionId: string): Pro
     if (row.installmentPlanId) return removePlan(db, row.installmentPlanId);
     if (row.subscriptionId) return undoBillPayment(db, row);
     if (row.piggyBankId) return undoGoalMovement(db, row);
-    if (row.type === 'transfer') return deleteTransaction(db, row.id);
+    if (row.type === 'transfer') {
+      if (row.transferTransactionId) return deleteTransaction(db, row.id);
+      const movement = await asGoalMovement(db, row);
+      if (!movement) throw new LedgerError('TX_NOT_EDITABLE');
+      return undoGoalMovement(db, movement);
+    }
     // Plain rows, and legacy rows with nothing else attached.
     await shift(db, row.accountId, row.type === 'income' ? -row.amountCents : row.amountCents);
     await db.transactions.delete(row.id);

@@ -27,12 +27,12 @@ import {
   CalendarClock,
   Plus,
   CheckCircle,
-  Sparkles,
   Repeat,
   Calendar,
   Trash2,
   Pencil,
 } from 'lucide-react';
+import { ensureAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface SubscriptionsViewProps {
@@ -134,13 +134,9 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
 
     // Resolve the paying account ONCE and use it for both the tx and the balance
     const payAccountId =
-      (bill.paymentAccountId && accounts.some((a) => a.id === bill.paymentAccountId)
+      bill.paymentAccountId && accounts.some((a) => a.id === bill.paymentAccountId)
         ? bill.paymentAccountId
-        : accounts[0]?.id) || '';
-    if (!payAccountId) {
-      setActionError(t('subscriptions.err_no_account'));
-      return;
-    }
+        : (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
 
     setActionError(null);
     setBusyBillId(billId);
@@ -200,7 +196,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
       return;
     }
 
-    const accId = accountId || (accounts[0]?.id ?? '');
+    const accId = accountId || (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
     const catId = categoryId || (categories[0]?.id ?? '');
     // Month-based and day-based cadences both anchor on the start date's day
     const anchorDay = derivedAnchorDay;
@@ -242,7 +238,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl font-semibold text-text-primary tracking-tight flex items-center gap-2">
             <CalendarClock className="w-5 h-5 text-brand" />
             <span>{t('nav.subscriptions')}</span>
@@ -267,13 +263,13 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
       </div>
 
       {/* Annual Commitment Summary Banner */}
-      <Card className="bg-gradient-to-r from-surface-card via-surface-card to-coin-subtle/20 border-coin/30">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+      <Card className="">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-xs text-text-secondary block font-medium">
               {t('subscriptions.annual_impact')}
             </span>
-            <span className="text-2xl font-semibold font-mono tabular-nums text-text-primary mt-1 block">
+            <span className="text-2xl font-semibold tabular-nums text-text-primary mt-1 block">
               {formatCurrency(annualSummary.totalAnnualCents, currency, language)}
             </span>
             <span className="text-[11px] text-text-secondary mt-0.5 block">
@@ -285,7 +281,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
             <span className="text-xs text-text-secondary block font-medium">
               {t('subscriptions.monthly_equiv')}
             </span>
-            <span className="text-xl font-semibold font-mono tabular-nums text-coin-text mt-1 block">
+            <span className="text-xl font-semibold tabular-nums text-coin-text mt-1 block">
               {formatCurrency(annualSummary.totalMonthlyEquivalentCents, currency, language)}
             </span>
             <span className="text-[11px] text-text-secondary mt-0.5 block">
@@ -293,12 +289,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
             </span>
           </div>
 
-          <div className="p-3 bg-surface-muted/40 rounded-xl border border-border-subtle text-xs text-text-secondary flex items-start gap-2">
-            <Sparkles className="w-4 h-4 text-coin shrink-0 mt-0.5" />
-            <span>
-              {t('subscriptions.keroo_hint')}
-            </span>
-          </div>
+          
         </div>
       </Card>
 
@@ -368,7 +359,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-text-secondary">
-                        <span className="flex items-center gap-1 font-mono tabular-nums">
+                        <span className="flex items-center gap-1 tabular-nums">
                           <Calendar className="w-3.5 h-3.5" />
                           {t('subscriptions.next_due', {
                             date: formatDateForLocale(bill.nextDueDate, language),
@@ -386,7 +377,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                   </div>
 
                   <div className="flex items-center gap-3 self-end sm:self-auto shrink-0">
-                    <span className="font-mono tabular-nums font-semibold text-base text-text-primary">
+                    <span className="tabular-nums font-semibold text-base text-text-primary">
                       {formatCurrency(bill.amountCents, bill.currency || currency, language)}
                     </span>
 

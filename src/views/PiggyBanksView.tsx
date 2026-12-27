@@ -18,9 +18,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
-  Coins,
   Pencil,
 } from 'lucide-react';
+import { ensureAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
 
 export interface PiggyBanksViewProps {
@@ -108,11 +108,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
     const cents = parseCurrencyToCents(amountInputStr, { locale: language, currency });
     if (cents <= 0) return;
 
-    const accId = selectedAccountId || (accounts[0]?.id ?? '');
-    if (!accId) {
-      setMovementError(t('piggy_banks.err_no_account'));
-      return;
-    }
+    const accId = selectedAccountId || (await ensureAccount(db, 'pix', { currency, names: { cash: t('sheet.method.cash'), bank: t('sheet.bank_name'), card: t('sheet.card_name') } })).id;
 
     const piggyId = activePiggy.id;
     const isDeposit = actionType === 'deposit';
@@ -217,7 +213,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        <div className="hidden md:block">
           <h2 className="text-xl font-semibold text-text-primary tracking-tight flex items-center gap-2">
             <PiggyBankIcon className="w-5 h-5 text-brand" />
             <span>{t('nav.piggy_banks')}</span>
@@ -238,11 +234,11 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
       </div>
 
       {/* Summary KPI Banner */}
-      <Card className="bg-gradient-to-r from-surface-card via-surface-card to-coin-subtle/25 border-coin/30">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+      <Card className="">
+        <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-xs text-text-secondary block font-medium">{t('piggy_banks.total_saved')}</span>
-            <span className="text-2xl font-semibold font-mono tabular-nums text-text-primary mt-1 block">
+            <span className="text-2xl font-semibold tabular-nums text-text-primary mt-1 block">
               {formatCurrency(totalSavedCents, currency, language)}
             </span>
             <span className="text-[11px] text-text-secondary mt-0.5 block">
@@ -252,7 +248,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
 
           <div>
             <span className="text-xs text-text-secondary block font-medium">{t('piggy_banks.global_target')}</span>
-            <span className="text-xl font-semibold font-mono tabular-nums text-coin-text mt-1 block">
+            <span className="text-xl font-semibold tabular-nums text-coin-text mt-1 block">
               {formatCurrency(totalTargetCents, currency, language)}
             </span>
             <span className="text-[11px] text-text-secondary mt-0.5 block">
@@ -264,12 +260,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-3 p-3 bg-surface-muted/40 rounded-xl border border-border-subtle">
-            <Coins className="w-6 h-6 text-coin shrink-0" />
-            <div className="text-xs text-text-secondary">
-              {t('piggy_banks.keroo_hint')}
-            </div>
-          </div>
+          
         </div>
       </Card>
 
@@ -355,10 +346,10 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                   {/* Balances */}
                   <div className="space-y-1.5 my-3">
                     <div className="flex justify-between items-baseline">
-                      <span className="text-xl font-bold font-mono tabular-nums text-text-primary">
+                      <span className="text-xl font-bold tabular-nums text-text-primary">
                         {formatCurrency(pb.savedCents, currency, language)}
                       </span>
-                      <span className="text-xs text-text-secondary font-mono tabular-nums">
+                      <span className="text-xs text-text-secondary tabular-nums">
                         {t('piggy_banks.of_target', {
                           amount: formatCurrency(pb.targetCents, currency, language),
                         })}
@@ -377,7 +368,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                   {pacing && !isCompleted && (
                     <div className="p-2.5 rounded-xl bg-surface-muted/30 border border-border-subtle text-xs text-text-secondary flex items-center justify-between mb-4">
                       <span>{t('piggy_banks.suggested_pace')}</span>
-                      <span className="font-mono tabular-nums font-semibold text-brand-text">
+                      <span className="tabular-nums font-semibold text-brand-text">
                         {t('piggy_banks.per_month', {
                           amount: formatCurrency(pacing.monthlyRequiredCents, currency, language),
                         })}

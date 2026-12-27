@@ -133,7 +133,7 @@ describe('translate() and the i18n hooks', () => {
   it('replaces {name} placeholders (including repeated and non-string values)', () => {
     expect(translate('en-US', 'split.balance_with', { name: 'Camila' })).toBe('Balance with Camila');
     expect(translate('pt-BR', 'split.balance_with', { name: 'Camila' })).toBe('Balanço com Camila');
-    expect(translate('en-US', 'accounts.accounts_count', { count: 3 })).toBe('3 accounts registered');
+    expect(translate('en-US', 'accounts.accounts_count', { count: 3 })).toBe('Accounts: 3');
   });
 
   it('inserts replacement values literally (no regex "$&" expansion)', () => {
