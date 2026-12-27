@@ -399,7 +399,8 @@
     },
     "pix_label": "Pix Key or Phone (optional)",
     "pix_placeholder": "e.g. camila@email.com or (11) 99999-9999",
-    "register_contact": "Register Contact"
+    "register_contact": "Register Contact",
+    "settle_note": "Settled in full with {name}"
   },
   "settings": {
     "title": "Settings",

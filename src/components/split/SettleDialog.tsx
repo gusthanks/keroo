@@ -29,7 +29,8 @@ export const SettleDialog: React.FC<SettleDialogProps> = ({ currency, contact, b
         userOwes ? contact.id : 'USER',
         balance.settlementAmountCents,
         getLocalTodayISO(),
-        `Acerto completo com ${contact.name}`
+        // Saved in the active language and not translated again later.
+        t('split.settle_note', { name: contact.name })
       )
     );
     onClose();

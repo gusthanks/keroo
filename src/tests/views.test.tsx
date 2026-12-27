@@ -196,6 +196,21 @@ describe('Keroo Application Views Suite', () => {
     expect((await screen.findAllByText(/Camila/i))[0]).toBeInTheDocument();
   });
 
+  it('settles a balance with a note in the language in use', async () => {
+    await db.split_settlements.clear();
+    render(
+      <I18nProvider initialLanguage="en-US">
+        <SplitView currency="BRL" />
+      </I18nProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /settle/i }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /confirm/i }));
+
+    await waitFor(async () => expect(await db.split_settlements.count()).toBe(1));
+    const [settlement] = await db.split_settlements.toArray();
+    expect(settlement.notes).toMatch(/^Settled in full with /);
+  });
+
   it('renders SettingsView with language, currency, theme, and data reset buttons', async () => {
     renderWithI18n(<SettingsView currency="BRL" />);
 

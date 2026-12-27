@@ -399,7 +399,8 @@
     },
     "pix_label": "Chave Pix ou Telefone (opcional)",
     "pix_placeholder": "Ex: camila@email.com ou (11) 99999-9999",
-    "register_contact": "Cadastrar Contato"
+    "register_contact": "Cadastrar Contato",
+    "settle_note": "Acerto completo com {name}"
   },
   "settings": {
     "title": "Configurações",
