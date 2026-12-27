@@ -44,10 +44,11 @@ Saíram da tela inicial: patrimônio, saldo, receitas, os conselhos do sapo e o 
 
 ## Limites conhecidos
 
-- Movimentos de cofrinho feitos antes desta versão não guardam qual é o cofrinho e não podem ser apagados.
+- Movimentos de cofrinho antigos são reconhecidos pela anotação gravada na época. Se o cofrinho foi renomeado depois, não podem ser apagados.
 - Compras com juros só podem ser apagadas e lançadas de novo.
-- Contas, Cartões, A vencer, Cofrinhos e Dividir mantêm o visual anterior.
-- A sincronização não foi testada com os campos novos entre dois aparelhos reais.
+- Contas, Cartões, A vencer, Cofrinhos e Dividir receberam um ajuste para o celular, mas a estrutura das telas é a mesma.
+- Atualização, sincronização e backup entre a versão publicada e esta foram testados no computador, não em dois aparelhos reais.
+- A organização geral do código ainda não começou.
 - Nada foi testado num iPhone real.
 
 ## Outros pontos da revisão final

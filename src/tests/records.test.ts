@@ -125,3 +125,28 @@ describe('removing a payment method', () => {
     expect(await db.accounts.get(cash.accountId)).toBeUndefined();
   });
 });
+
+describe('savings movements from before rows carried the goal', () => {
+  it('are recognised by the note and taken back, returning both balances', async () => {
+    const account = await addExpense(db, input(), defaults);
+    await removeEntry(db, account.id);
+    const before = (await db.accounts.get(account.accountId))!.currentBalanceCents;
+    await db.piggy_banks.add({ id: 'goal', name: 'Viagem', targetCents: 100000, savedCents: 5000 } as never);
+    await db.accounts.update(account.accountId, { currentBalanceCents: before - 5000 });
+    await db.transactions.add({
+      ...account,
+      id: 'old',
+      type: 'transfer',
+      paymentMethod: undefined,
+      categoryId: null,
+      amountCents: 5000,
+      payee: 'Viagem',
+      notes: 'Aporte (depósito) no cofrinho Viagem',
+    });
+
+    await removeEntry(db, 'old');
+
+    expect((await db.piggy_banks.get('goal'))!.savedCents).toBe(0);
+    expect((await db.accounts.get(account.accountId))!.currentBalanceCents).toBe(before);
+  });
+});
