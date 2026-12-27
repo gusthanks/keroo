@@ -7,17 +7,13 @@
  * 2. Strict Priority Cascade (Critical Tension > Inactivity > Alert > Thriving > Calm).
  * 3. Zero-budget and boundary guards (zero division immunity).
  * 4. Sub-2ms Performance Benchmark across 1,000 iterations.
- * 5. Proactive Bill Check-In Queue Prioritization.
- * 6. 1-Click Action Handlers (Payment, Snooze, Edit Amount).
+ * 5. Paying a bill: the bill, the ledger row, the balance and the envelope move together.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   evaluateKerooMood,
-  getUpcomingBillCheckIn,
   handleBillPaymentAction,
-  handleBillSnoozeAction,
-  handleBillEditAmountAction,
   type KerooMetrics,
 } from '../core/kerooMood';
 import type { RecurringBill } from '../types';
@@ -244,133 +240,6 @@ describe('Deterministic Keroo Mood Engine', () => {
     });
   });
 
-  describe('Proactive Bill Check-In Queue Generator', () => {
-    const today = '2026-10-17';
-
-    const sampleBills: RecurringBill[] = [
-      {
-        id: 'bill_rent',
-        name: 'Aluguel Apartamento',
-        amountCents: 250000, // R$ 2.500,00
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 10,
-        startDate: '2026-01-10',
-        nextDueDate: '2026-10-10', // 7 days overdue!
-        paymentStatus: 'OVERDUE',
-        categoryId: 'cat_housing',
-        paymentAccountId: 'acc_itau',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-10-10',
-      },
-      {
-        id: 'bill_internet',
-        name: 'Internet Fibra',
-        amountCents: 12000, // R$ 120,00
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 17,
-        startDate: '2026-01-17',
-        nextDueDate: '2026-10-17', // Due today!
-        paymentStatus: 'DUE_TODAY',
-        categoryId: 'cat_utilities',
-        paymentAccountId: 'acc_nubank',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-10-17',
-      },
-      {
-        id: 'bill_gym',
-        name: 'Smart Fit',
-        amountCents: 9990, // R$ 99,90
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 19,
-        startDate: '2026-01-19',
-        nextDueDate: '2026-10-19', // Due in 2 days!
-        paymentStatus: 'DUE_SOON',
-        categoryId: 'cat_health',
-        paymentAccountId: 'acc_nubank',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-10-01',
-      },
-      {
-        id: 'bill_spotify',
-        name: 'Spotify Family',
-        amountCents: 3490,
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: 30,
-        startDate: '2026-01-30',
-        nextDueDate: '2026-10-30', // Due in 13 days (> 3 days safe)
-        paymentStatus: 'UPCOMING_SAFE',
-        categoryId: 'cat_entertainment',
-        paymentAccountId: 'acc_nubank',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-10-01',
-      },
-    ];
-
-    it('prioritizes overdue bills above all other bills', () => {
-      const prompt = getUpcomingBillCheckIn(sampleBills, today);
-      expect(prompt).not.toBeNull();
-      expect(prompt!.bill.id).toBe('bill_rent');
-      expect(prompt!.urgency).toBe('overdue');
-      expect(prompt!.daysDelta).toBe(-7);
-      expect(prompt!.promptTextPt).toContain('Aluguel Apartamento');
-      expect(prompt!.promptTextPt).toContain('7 dias');
-    });
-
-    it('prioritizes due today bill when no overdue bills exist', () => {
-      const billsWithoutOverdue = sampleBills.filter((b) => b.id !== 'bill_rent');
-      const prompt = getUpcomingBillCheckIn(billsWithoutOverdue, today);
-      expect(prompt).not.toBeNull();
-      expect(prompt!.bill.id).toBe('bill_internet');
-      expect(prompt!.urgency).toBe('due_today');
-      expect(prompt!.daysDelta).toBe(0);
-      expect(prompt!.promptTextPt).toContain('vence hoje');
-    });
-
-    it('prioritizes due soon bill when no overdue or due today bills exist', () => {
-      const billsSoonOnly = sampleBills.filter(
-        (b) => b.id === 'bill_gym' || b.id === 'bill_spotify'
-      );
-      const prompt = getUpcomingBillCheckIn(billsSoonOnly, today);
-      expect(prompt).not.toBeNull();
-      expect(prompt!.bill.id).toBe('bill_gym');
-      expect(prompt!.urgency).toBe('due_soon');
-      expect(prompt!.daysDelta).toBe(2);
-      expect(prompt!.promptTextPt).toContain('2 dias');
-    });
-
-    it('ignores bills that are snoozed until after referenceDate', () => {
-      const snoozedBills = sampleBills.map((b) =>
-        b.id === 'bill_rent' ? { ...b, snoozedUntilDate: '2026-10-18' } : b
-      );
-      // Rent is snoozed until tomorrow, so Internet (due today) should take priority
-      const prompt = getUpcomingBillCheckIn(snoozedBills, today);
-      expect(prompt).not.toBeNull();
-      expect(prompt!.bill.id).toBe('bill_internet');
-    });
-
-    it('ignores inactive bills and returns null if no pending bills in window', () => {
-      const safeOnly = sampleBills.filter((b) => b.id === 'bill_spotify');
-      const prompt = getUpcomingBillCheckIn(safeOnly, today);
-      expect(prompt).toBeNull();
-    });
-  });
-
   describe('Check-In 1-Click Action Handlers', () => {
     const testBill: RecurringBill = {
       id: 'bill_test',
@@ -399,26 +268,6 @@ describe('Deterministic Keroo Mood Engine', () => {
       expect(result.paymentTransaction).toBeDefined();
       expect(result.paymentTransaction!.amountCents).toBe(15000);
       expect(result.paymentTransaction!.type).toBe('expense');
-    });
-
-    it('handleBillSnoozeAction sets snoozedUntilDate without mutating nextDueDate', () => {
-      const snoozed = handleBillSnoozeAction(testBill, '2026-10-15', 1);
-      expect(snoozed.snoozedUntilDate).toBe('2026-10-16');
-      expect(snoozed.nextDueDate).toBe('2026-10-15');
-    });
-
-    it('handleBillEditAmountAction updates amountCents and rejects negative/zero amounts', () => {
-      const edited = handleBillEditAmountAction(testBill, 18000);
-      expect(edited.amountCents).toBe(18000);
-
-      expect(() => handleBillEditAmountAction(testBill, 0)).toThrow();
-      expect(() => handleBillEditAmountAction(testBill, -500)).toThrow();
-    });
-
-    it('handleBillSnoozeAction rejects non-integer or < 1 snoozeDays', () => {
-      expect(() => handleBillSnoozeAction(testBill, '2026-10-15', 0)).toThrow(/snoozeDays/);
-      expect(() => handleBillSnoozeAction(testBill, '2026-10-15', 1.5)).toThrow(/snoozeDays/);
-      expect(() => handleBillSnoozeAction(testBill, '2026-10-15', -2)).toThrow(/snoozeDays/);
     });
 
     it('handleBillPaymentAction keeps the bill amount when a different amount is paid', async () => {

@@ -9,12 +9,9 @@
  * 3. Demo data completeness: accounts, credit cards, installment plans (exact cent
  *    conservation), subscriptions, split expenses, piggy banks and mascot mood.
  * 4. Bidirectional pt-BR / en-US translation key parity with non-empty values.
- * 5. docs/ROADMAP.md stage checkboxes are all checked.
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import * as fs from 'fs';
-import * as path from 'path';
 import { KerooDatabase, KEROO_DB_SCHEMA_V1 } from '../db';
 import {
   seedCleanSlate,
@@ -40,7 +37,7 @@ function extractAllJsonKeys(obj: Record<string, any>, prefix = ''): string[] {
   return keys.sort();
 }
 
-describe('Seed & demo datasets: loading, completeness, i18n parity and roadmap state', () => {
+describe('Seed & demo datasets: loading, completeness and i18n parity', () => {
   let db: KerooDatabase;
 
   beforeEach(async () => {
@@ -358,67 +355,6 @@ describe('Seed & demo datasets: loading, completeness, i18n parity and roadmap s
         expect(typeof enNode).toBe('string');
         expect(enNode.trim().length).toBeGreaterThan(0);
       }
-    });
-  });
-
-  // =========================================================================
-  // 4. Verification of docs/ROADMAP.md State
-  // =========================================================================
-  describe('docs/ROADMAP.md Stage Checkbox State Verification', () => {
-    const roadmapPath = path.resolve(__dirname, '../../docs/ROADMAP.md');
-    const roadmapContent = fs.readFileSync(roadmapPath, 'utf-8');
-
-    // Split roadmap by stages
-    const stageSections = roadmapContent.split(/## Stage /);
-
-    function getCheckboxesForStage(stageNum: number): { checked: number; unchecked: number } {
-      const section = stageSections.find((s) => s.startsWith(`${stageNum}:`));
-      if (!section) {
-        throw new Error(`Stage ${stageNum} section not found in docs/ROADMAP.md`);
-      }
-      const checkedMatches = section.match(/- \[x\]/g) || [];
-      const uncheckedMatches = section.match(/- \[ \]/g) || [];
-      return {
-        checked: checkedMatches.length,
-        unchecked: uncheckedMatches.length,
-      };
-    }
-
-    it('verifies Stage 1 has all checkboxes checked [x] and zero unchecked [ ]', () => {
-      const counts = getCheckboxesForStage(1);
-      expect(counts.checked).toBe(7);
-      expect(counts.unchecked).toBe(0);
-    });
-
-    it('verifies Stage 2 has all checkboxes checked [x] and zero unchecked [ ]', () => {
-      const counts = getCheckboxesForStage(2);
-      expect(counts.checked).toBe(7);
-      expect(counts.unchecked).toBe(0);
-    });
-
-    it('verifies Stage 3 has all checkboxes checked [x] and zero unchecked [ ]', () => {
-      const counts = getCheckboxesForStage(3);
-      expect(counts.checked).toBe(9);
-      expect(counts.unchecked).toBe(0);
-    });
-
-    it('verifies Stage 4 has all checkboxes checked [x] and zero unchecked [ ]', () => {
-      const counts = getCheckboxesForStage(4);
-      expect(counts.checked).toBe(6);
-      expect(counts.unchecked).toBe(0);
-    });
-
-    it('verifies Stage 5 has all checkboxes checked [x] and zero unchecked [ ]', () => {
-      const counts = getCheckboxesForStage(5);
-      expect(counts.checked).toBe(13);
-      expect(counts.unchecked).toBe(0);
-    });
-
-    it('verifies Stage 6 has all 10 checkboxes checked [x] and zero unchecked [ ]', () => {
-      // Stage 6 (verification & polish) was completed on 2026-10-18.
-      const counts = getCheckboxesForStage(6);
-      expect(counts.checked).toBe(10);
-      expect(counts.unchecked).toBe(0);
     });
   });
 });

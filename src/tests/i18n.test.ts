@@ -18,7 +18,6 @@ import { BACKUP_ERROR_CODES } from '../core/backup';
 import { SYNC_ERROR_CODES } from '../db/syncEngine';
 import type { ImportWarningCode } from '../core/importParser';
 import type { KerooPose } from '../core/kerooMood';
-import { INSIGHT_TEXT_KEYS } from '../core/kerooInsights';
 
 function getAllKeys(obj: Record<string, any>, prefix = ''): string[] {
   let keys: string[] = [];
@@ -260,40 +259,8 @@ describe('translate() and the i18n hooks', () => {
 
 const PROJECT_ROOT = resolve(__dirname, '..', '..');
 
-/** Every UI source file that must take its text from the dictionaries. */
-const UI_SOURCE_FILES: string[] = [
-  'src/views/AccountsView.tsx',
-  'src/views/CreditCardsView.tsx',
-  'src/views/SubscriptionsView.tsx',
-  'src/views/DashboardView.tsx',
-  'src/views/ExpensesView.tsx',
-  'src/components/expense/ExpenseSheet.tsx',
-  'src/components/common/EditDialog.tsx',
-  'src/components/common/MonthSwitcher.tsx',
-  'src/views/PiggyBanksView.tsx',
-  'src/views/SplitView.tsx',
-  'src/views/SettingsView.tsx',
-  'src/App.tsx',
-  'src/components/onboarding/OnboardingWizard.tsx',
-  'src/components/command/CommandPalette.tsx',
-  'src/components/layout/Header.tsx',
-  'src/components/layout/Sidebar.tsx',
-  'src/components/layout/BottomNav.tsx',
-  'src/components/layout/AppLayout.tsx',
-  'src/components/keroo/SpeechBubble.tsx',
-  'src/components/keroo/RoamingCompanion.tsx',
-  'src/components/keroo/KerooMascot.tsx',
-  'src/components/lock/AppLockCard.tsx',
-  'src/components/lock/AppLockGate.tsx',
-  'src/components/lock/LockScreen.tsx',
-  'src/components/sync/SyncCard.tsx',
-  'src/components/sync/SyncIndicator.tsx',
-  'src/components/sync/SyncProvider.tsx',
-  ...readdirSync(resolve(PROJECT_ROOT, 'src/components/common'))
-    .filter((name) => name.endsWith('.tsx'))
-    .sort()
-    .map((name) => `src/components/common/${name}`),
-];
+/** Every UI source file must take its text from the dictionaries. */
+const UI_SOURCE_FILES: string[] = ['src/App.tsx', ...listTsxFiles('src/views', 'src/components')];
 
 /**
  * Locale-free engine modules: they produce data (codes, params, cents), never user-facing
@@ -306,10 +273,8 @@ const LOCALE_FREE_CORE_FILES: string[] = [
   'src/core/backup.ts',
   'src/core/currency.ts',
   'src/core/dates.ts',
-  'src/core/envelopes.ts',
   'src/core/importParser.ts',
   'src/core/installments.ts',
-  'src/core/kerooInsights.ts',
   'src/core/split.ts',
   'src/core/subscriptions.ts',
   'src/core/syncCrypto.ts',
@@ -589,14 +554,24 @@ describe('Translation keys used by the UI exist in both languages', () => {
     ...family('pet', ['thriving', 'calm', 'alert', 'sweating', 'sleepy'].map((m) => `mood_${m}`)),
     // AccountsView: t(`accounts.import_warn.${warning.code}`) with a GENERIC fallback.
     ...family('accounts.import_warn', [...Object.keys(IMPORT_WARNING_CODES), 'GENERIC']),
+    // AccountsView: t(`accounts.ledger_err.${code}`) with a GENERIC fallback.
+    ...family('accounts.ledger_err', [
+      'TX_NOT_FOUND',
+      'TX_NOT_EDITABLE',
+      'ACCOUNT_NOT_FOUND',
+      'INVALID_AMOUNT',
+      'INVALID_DATE',
+      'SAME_ACCOUNT',
+      'GENERIC',
+    ]),
+    // ExpenseSheet: t(`sheet.method.${method}`).
+    ...family('sheet.method', ['pix', 'debit', 'cash', 'credit']),
     // KerooMascot: t(`pet.aria.${pose}`).
     ...family('pet.aria', Object.keys(KEROO_POSES)),
     // SettingsView: t(`settings.backup_err_${code}`) with a GENERIC fallback.
     ...family('settings.backup_err', [...BACKUP_ERROR_CODES, 'GENERIC'], '_'),
     // SettingsView restore modal: t(`settings.backup_tables.${table}`) for every Dexie table.
     ...family('settings.backup_tables', Object.keys(KEROO_DB_SCHEMA_V1)),
-    // DashboardView: t(item.titleKey) / t(item.messageKey) for spending insights.
-    ...INSIGHT_TEXT_KEYS,
     // Sync: t(`sync.err.${code}`) with a GENERIC fallback, and the status, chip, notice,
     // device and safety-copy families.
     ...family('sync.err', [...SYNC_ERROR_CODES, 'GENERIC']),
@@ -609,6 +584,15 @@ describe('Translation keys used by the UI exist in both languages', () => {
 
   it('finds a healthy number of static keys in the sources', () => {
     expect(usedKeys.size).toBeGreaterThan(200);
+  });
+
+  it('has no text that nothing in the app uses', () => {
+    const sources = [...UI_SOURCE_FILES, 'src/i18n/index.tsx', 'src/db/syncEngine.ts', 'src/db/records.ts']
+      .map(readSource)
+      .join('\n');
+    const dynamic = new Set(dynamicKeys);
+    const unused = getAllKeys(enUS).filter((key) => !sources.includes(key) && !dynamic.has(key));
+    expect(unused).toEqual([]);
   });
 
   it('every statically referenced key resolves to a string in pt-BR and en-US', () => {

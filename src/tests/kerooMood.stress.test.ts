@@ -8,21 +8,16 @@
  *    Priority 2 (SLEEPY) when overdue bills exist.
  * 3. Clean-slate zero-budget guard: monthBudgetCents = 0 with expenses does NOT trigger SWEATING.
  * 4. Zero-income guard: monthIncomeCents = 0 causes no division by zero, NaN savings rate or false SWEATING.
- * 5. Bill check-in queue discipline over 50 bills with varying due dates, cadences, snooze states and amounts.
- *    Drain order: Overdue (oldest first, then largest amount) -> Due Today (largest amount)
- *    -> Due Soon (soonest first, then largest amount) -> null, ignoring safe, snoozed, inactive and paid bills.
  */
 
 import { describe, it, expect } from 'vitest';
 import {
   evaluateKerooMood,
-  getUpcomingBillCheckIn,
   type KerooMetrics,
   type KerooMoodEvaluation,
 } from '../core/kerooMood';
-import type { RecurringBill, ISODate } from '../types';
 
-describe('Keroo mood engine stress tests: latency, priority and check-in queue', () => {
+describe('Keroo mood engine stress tests: latency and priority', () => {
   // ==========================================================================
   // 1. Synchronous Latency Benchmark (10,000 runs)
   // ==========================================================================
@@ -333,183 +328,6 @@ describe('Keroo mood engine stress tests: latency, priority and check-in queue',
       const evaluation = evaluateKerooMood(emergencyZeroIncome);
       expect(evaluation.mood).toBe('sweating');
       expect(evaluation.priority).toBe(1);
-    });
-  });
-
-  // ==========================================================================
-  // 5. Bill Check-In Queue Discipline with 50 Bills
-  // ==========================================================================
-  describe('5. Bill Check-In Queue Priority Sorting (50 Bills Stress Test)', () => {
-    const referenceDate: ISODate = '2026-10-17';
-
-    // Helper to generate bill fixtures
-    function createBillFixture(overrides: Partial<RecurringBill> & { id: string; name: string; amountCents: number; nextDueDate: ISODate }): RecurringBill {
-      return {
-        currency: 'BRL',
-        cadence: 'monthly',
-        anchorDay: parseInt(overrides.nextDueDate.slice(8, 10), 10),
-        startDate: '2026-01-01',
-        paymentStatus: 'DUE_SOON',
-        categoryId: 'cat_test',
-        paymentAccountId: 'acc_main',
-        isActive: true,
-        autoRenew: true,
-        reminderDaysBefore: 3,
-        createdAt: '2026-01-01',
-        updatedAt: '2026-10-01',
-        ...overrides,
-      };
-    }
-
-    it('correctly sorts and drains 50 bills with exact priority discipline', () => {
-      const bills: RecurringBill[] = [];
-
-      // Group A: 10 Overdue Bills (negative daysDelta)
-      // Different days overdue and amounts for tie-breaking
-      bills.push(createBillFixture({ id: 'overdue_20d_100', name: 'Overdue 20d R$100', amountCents: 10000, nextDueDate: '2026-09-27' })); // -20 days
-      bills.push(createBillFixture({ id: 'overdue_15d_500', name: 'Overdue 15d R$500', amountCents: 50000, nextDueDate: '2026-10-02' })); // -15 days
-      bills.push(createBillFixture({ id: 'overdue_10d_200', name: 'Overdue 10d R$200', amountCents: 20000, nextDueDate: '2026-10-07' })); // -10 days
-      bills.push(createBillFixture({ id: 'overdue_10d_800', name: 'Overdue 10d R$800', amountCents: 80000, nextDueDate: '2026-10-07' })); // -10 days (higher amount)
-      bills.push(createBillFixture({ id: 'overdue_5d_1000', name: 'Overdue 5d R$1000', amountCents: 100000, nextDueDate: '2026-10-12' })); // -5 days
-      bills.push(createBillFixture({ id: 'overdue_5d_300', name: 'Overdue 5d R$300', amountCents: 30000, nextDueDate: '2026-10-12' })); // -5 days (lower amount)
-      bills.push(createBillFixture({ id: 'overdue_3d_400', name: 'Overdue 3d R$400', amountCents: 40000, nextDueDate: '2026-10-14' })); // -3 days
-      bills.push(createBillFixture({ id: 'overdue_2d_900', name: 'Overdue 2d R$900', amountCents: 90000, nextDueDate: '2026-10-15' })); // -2 days
-      bills.push(createBillFixture({ id: 'overdue_1d_50', name: 'Overdue 1d R$50', amountCents: 5000, nextDueDate: '2026-10-16' })); // -1 day
-      bills.push(createBillFixture({ id: 'overdue_1d_700', name: 'Overdue 1d R$700', amountCents: 70000, nextDueDate: '2026-10-16' })); // -1 day (higher amount)
-
-      // Group B: 5 Due Today Bills (daysDelta === 0)
-      bills.push(createBillFixture({ id: 'today_150', name: 'Today R$150', amountCents: 15000, nextDueDate: '2026-10-17' }));
-      bills.push(createBillFixture({ id: 'today_2500', name: 'Today R$2500', amountCents: 250000, nextDueDate: '2026-10-17' }));
-      bills.push(createBillFixture({ id: 'today_30', name: 'Today R$30', amountCents: 3000, nextDueDate: '2026-10-17' }));
-      bills.push(createBillFixture({ id: 'today_800', name: 'Today R$800', amountCents: 80000, nextDueDate: '2026-10-17' }));
-      bills.push(createBillFixture({ id: 'today_120', name: 'Today R$120', amountCents: 12000, nextDueDate: '2026-10-17' }));
-
-      // Group C: 15 Due Soon Bills (1..3 days)
-      // +1 day: 2026-10-18
-      bills.push(createBillFixture({ id: 'soon_1d_100', name: 'Soon 1d R$100', amountCents: 10000, nextDueDate: '2026-10-18' }));
-      bills.push(createBillFixture({ id: 'soon_1d_600', name: 'Soon 1d R$600', amountCents: 60000, nextDueDate: '2026-10-18' }));
-      bills.push(createBillFixture({ id: 'soon_1d_250', name: 'Soon 1d R$250', amountCents: 25000, nextDueDate: '2026-10-18' }));
-      bills.push(createBillFixture({ id: 'soon_1d_1200', name: 'Soon 1d R$1200', amountCents: 120000, nextDueDate: '2026-10-18' }));
-      bills.push(createBillFixture({ id: 'soon_1d_40', name: 'Soon 1d R$40', amountCents: 4000, nextDueDate: '2026-10-18' }));
-
-      // +2 days: 2026-10-19
-      bills.push(createBillFixture({ id: 'soon_2d_300', name: 'Soon 2d R$300', amountCents: 30000, nextDueDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'soon_2d_1500', name: 'Soon 2d R$1500', amountCents: 150000, nextDueDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'soon_2d_90', name: 'Soon 2d R$90', amountCents: 9000, nextDueDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'soon_2d_450', name: 'Soon 2d R$450', amountCents: 45000, nextDueDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'soon_2d_80', name: 'Soon 2d R$80', amountCents: 8000, nextDueDate: '2026-10-19' }));
-
-      // +3 days: 2026-10-20
-      bills.push(createBillFixture({ id: 'soon_3d_50', name: 'Soon 3d R$50', amountCents: 5000, nextDueDate: '2026-10-20' }));
-      bills.push(createBillFixture({ id: 'soon_3d_2000', name: 'Soon 3d R$2000', amountCents: 200000, nextDueDate: '2026-10-20' }));
-      bills.push(createBillFixture({ id: 'soon_3d_350', name: 'Soon 3d R$350', amountCents: 35000, nextDueDate: '2026-10-20' }));
-      bills.push(createBillFixture({ id: 'soon_3d_700', name: 'Soon 3d R$700', amountCents: 70000, nextDueDate: '2026-10-20' }));
-      bills.push(createBillFixture({ id: 'soon_3d_180', name: 'Soon 3d R$180', amountCents: 18000, nextDueDate: '2026-10-20' }));
-
-      // Group D: 10 Safe Bills (> 3 days in future) -> Must be ignored
-      for (let s = 1; s <= 10; s++) {
-        const day = 20 + s;
-        bills.push(createBillFixture({
-          id: `safe_${s}`,
-          name: `Safe Bill ${s}`,
-          amountCents: 10000 * s,
-          nextDueDate: `2026-10-${day.toString().padStart(2, '0')}`,
-        }));
-      }
-
-      // Group E: 5 Snoozed Bills (snoozed until 2026-10-18 or later) -> Must be ignored
-      bills.push(createBillFixture({ id: 'snoozed_overdue_1', name: 'Snoozed Overdue', amountCents: 99999, nextDueDate: '2026-10-01', snoozedUntilDate: '2026-10-18' }));
-      bills.push(createBillFixture({ id: 'snoozed_overdue_2', name: 'Snoozed Overdue 2', amountCents: 88888, nextDueDate: '2026-10-05', snoozedUntilDate: '2026-10-20' }));
-      bills.push(createBillFixture({ id: 'snoozed_today', name: 'Snoozed Today', amountCents: 77777, nextDueDate: '2026-10-17', snoozedUntilDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'snoozed_soon_1', name: 'Snoozed Soon 1', amountCents: 66666, nextDueDate: '2026-10-18', snoozedUntilDate: '2026-10-19' }));
-      bills.push(createBillFixture({ id: 'snoozed_soon_2', name: 'Snoozed Soon 2', amountCents: 55555, nextDueDate: '2026-10-19', snoozedUntilDate: '2026-10-22' }));
-
-      // Group F: 3 Inactive Bills (isActive === false) -> Must be ignored
-      bills.push(createBillFixture({ id: 'inactive_overdue', name: 'Inactive Overdue', amountCents: 99999, nextDueDate: '2026-10-01', isActive: false }));
-      bills.push(createBillFixture({ id: 'inactive_today', name: 'Inactive Today', amountCents: 88888, nextDueDate: '2026-10-17', isActive: false }));
-      bills.push(createBillFixture({ id: 'inactive_soon', name: 'Inactive Soon', amountCents: 77777, nextDueDate: '2026-10-18', isActive: false }));
-
-      // Group G: 2 Paid Bills (paymentStatus === 'PAID_OK', next cycle not yet in the 3-day radar) -> Must be ignored
-      bills.push(createBillFixture({ id: 'paid_overdue', name: 'Paid Overdue', amountCents: 99999, nextDueDate: '2026-11-01', paymentStatus: 'PAID_OK' }));
-      bills.push(createBillFixture({ id: 'paid_today', name: 'Paid Today', amountCents: 88888, nextDueDate: '2026-11-17', paymentStatus: 'PAID_OK' }));
-
-      // Verify exact count of 50 bills
-      expect(bills.length).toBe(50);
-
-      // Expected drain sequence (exactly 30 actionable bills):
-      const expectedOrderedIds: string[] = [
-        // 1. Overdue: oldest overdue first, then largest amount
-        'overdue_20d_100', // -20 days
-        'overdue_15d_500', // -15 days
-        'overdue_10d_800', // -10 days, R$ 800 (tied on date, larger amount wins)
-        'overdue_10d_200', // -10 days, R$ 200
-        'overdue_5d_1000', // -5 days, R$ 1000 (tied on date, larger amount wins)
-        'overdue_5d_300',  // -5 days, R$ 300
-        'overdue_3d_400',  // -3 days
-        'overdue_2d_900',  // -2 days
-        'overdue_1d_700',  // -1 day, R$ 700 (tied on date, larger amount wins)
-        'overdue_1d_50',   // -1 day, R$ 50
-
-        // 2. Due Today: largest amount first
-        'today_2500', // R$ 2500
-        'today_800',  // R$ 800
-        'today_150',  // R$ 150
-        'today_120',  // R$ 120
-        'today_30',   // R$ 30
-
-        // 3. Due Soon +1 day: largest amount first
-        'soon_1d_1200', // R$ 1200
-        'soon_1d_600',  // R$ 600
-        'soon_1d_250',  // R$ 250
-        'soon_1d_100',  // R$ 100
-        'soon_1d_40',   // R$ 40
-
-        // 4. Due Soon +2 days: largest amount first
-        'soon_2d_1500', // R$ 1500
-        'soon_2d_450',  // R$ 450
-        'soon_2d_300',  // R$ 300
-        'soon_2d_90',   // R$ 90
-        'soon_2d_80',   // R$ 80
-
-        // 5. Due Soon +3 days: largest amount first
-        'soon_3d_2000', // R$ 2000
-        'soon_3d_700',  // R$ 700
-        'soon_3d_350',  // R$ 350
-        'soon_3d_180',  // R$ 180
-        'soon_3d_50',   // R$ 50
-      ];
-
-      expect(expectedOrderedIds.length).toBe(30);
-
-      // Drain simulation: repeatedly ask for top prompt, record id, and remove from active list
-      const drainedIds: string[] = [];
-      let currentPool = [...bills];
-
-      while (true) {
-        const prompt = getUpcomingBillCheckIn(currentPool, referenceDate);
-        if (!prompt) {
-          break;
-        }
-        drainedIds.push(prompt.bill.id);
-        // Remove the served bill from the pool
-        currentPool = currentPool.filter((b) => b.id !== prompt.bill.id);
-      }
-
-      // Assert exact 30 bills drained
-      expect(drainedIds.length).toBe(30);
-      // Assert exact sequence matches expectedOrderedIds
-      expect(drainedIds).toEqual(expectedOrderedIds);
-
-      // Assert that all 20 ignored bills (safe, snoozed, inactive, paid) remained untouched
-      expect(currentPool.length).toBe(20);
-      for (const bill of currentPool) {
-        expect(
-          bill.id.startsWith('safe_') ||
-          bill.id.startsWith('snoozed_') ||
-          bill.id.startsWith('inactive_') ||
-          bill.id.startsWith('paid_')
-        ).toBe(true);
-      }
     });
   });
 });

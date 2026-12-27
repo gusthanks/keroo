@@ -75,7 +75,7 @@ function persistLanguageToDb(language: SupportedLocale): void {
  * Pure (context-free) translator for a given locale.
  *
  * Used by the provider's `t()` and by standalone components that receive an explicit
- * `locale` prop instead of reading the React context (SpeechBubble, RoamingCompanion).
+ * `locale` prop instead of reading the React context (RoamingCompanion).
  * Falls back to en-US when the key is missing in the requested locale, and to the key path
  * itself when it is missing everywhere. Supports `{name}` placeholders via `params`.
  */

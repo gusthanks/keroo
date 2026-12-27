@@ -1,77 +1,33 @@
 /**
- * src/components/keroo/RoamingCompanion.tsx
- *
- * "Pet que passeia pelo app" — Roaming Companion Layer.
- *
- * Features (docs/ARCHITECTURE.md Section 4.4 & DESIGN_SYSTEM.md Section 6.4):
- * - Animated floating companion layer with card perching & screen hopping.
- * - Interactive drag-and-drop physics with smooth spring docking to viewport edges/cards.
- * - Persistent toggle support via `roamingPetEnabled` setting.
- * - Interactive speech bubble check-ins & click-to-pose reactions.
- * - Performance & battery isolation suspending animations on background tabs.
+ * The mascot that floats over the app on wide screens: it can be dragged, docks to the
+ * nearest side edge and changes pose when clicked. Settings can turn it off
+ * (`user_settings.roamingPetEnabled`); the caller then simply does not render it.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { Cents, RecurringBill, SupportedCurrency, SupportedLocale } from '../../types';
+import type { SupportedLocale } from '../../types';
 import type { KerooMood, KerooPose } from '../../core/kerooMood';
-import type { BillCheckInPrompt } from '../../core/kerooMood';
 import { KerooMascot } from './KerooMascot';
-import { SpeechBubble } from './SpeechBubble';
 import { translate } from '../../i18n';
 
 export interface RoamingCompanionProps {
   mood?: KerooMood;
-  initialPose?: KerooPose;
-  checkInPrompt?: BillCheckInPrompt | null;
-  insightMessage?: string;
-  enabled?: boolean; // Controlled via user_settings.roamingPetEnabled
   locale?: SupportedLocale;
-  currency?: SupportedCurrency;
-  onPayBill?: (bill: RecurringBill, amountCents?: Cents) => void | Promise<void>;
-  onSnoozeBill?: (bill: RecurringBill) => void | Promise<void>;
-  onEditAmountBill?: (bill: RecurringBill, newAmountCents: Cents) => void | Promise<void>;
-  onToggleEnabled?: (enabled: boolean) => void;
-  className?: string;
 }
+
+const POSE_FOR_MOOD: Record<KerooMood, KerooPose> = {
+  thriving: 'peace_dab',
+  sweating: 'waterfall_tears',
+  sleepy: 'sleeping_bubble',
+  alert: 'curious_head_tilt',
+  calm: 'default_sitting',
+};
 
 /** Room kept free below the pet: on phones the bottom navigation bar lives there. */
 const bottomReserve = () => (window.innerWidth < 768 ? 200 : 100);
 
-export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
-  mood = 'calm',
-  initialPose,
-  checkInPrompt,
-  insightMessage,
-  enabled = true,
-  locale = 'en-US',
-  currency = 'BRL',
-  onPayBill,
-  onSnoozeBill,
-  onEditAmountBill,
-  onToggleEnabled,
-  className = '',
-}) => {
-  // Derive initial pose from mood if not provided
-  const getPoseForMood = (m: KerooMood): KerooPose => {
-    switch (m) {
-      case 'thriving':
-        return 'peace_dab';
-      case 'sweating':
-        return 'waterfall_tears';
-      case 'sleepy':
-        return 'sleeping_bubble';
-      case 'alert':
-        return 'curious_head_tilt';
-      case 'calm':
-      default:
-        return 'default_sitting';
-    }
-  };
-
-  const [currentPose, setCurrentPose] = useState<KerooPose>(
-    initialPose || getPoseForMood(mood)
-  );
-  const [showSpeech, setShowSpeech] = useState<boolean>(true);
+export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({ mood = 'calm', locale = 'en-US' }) => {
+  const [currentPose, setCurrentPose] = useState<KerooPose>(POSE_FOR_MOOD[mood]);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isPageVisible, setIsPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden);
   const dragMovedRef = useRef(false);
@@ -89,12 +45,10 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
     petY: 0,
   });
 
-  const petRef = useRef<HTMLDivElement>(null);
-
   // Synchronize pose when external mood changes
   useEffect(() => {
-    setCurrentPose(initialPose || getPoseForMood(mood));
-  }, [mood, initialPose]);
+    setCurrentPose(POSE_FOR_MOOD[mood]);
+  }, [mood]);
 
   // Adjust position on window resize to keep within bounds
   useEffect(() => {
@@ -225,15 +179,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
 
     const nextIndex = (funnyPoses.indexOf(currentPose) + 1) % funnyPoses.length;
     setCurrentPose(funnyPoses[nextIndex]);
-
-
-    // Ensure speech bubble is visible on tap
-    setShowSpeech(true);
   };
-
-  const isNearRightEdge = position.x > (typeof window !== 'undefined' ? window.innerWidth / 2 : 300);
-
-  if (!enabled) return null;
 
   return (
     <aside
@@ -241,37 +187,14 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
       data-testid="roaming-companion-layer"
       className={`fixed z-50 group select-none pointer-events-auto transition-transform ${
         isDragging ? 'cursor-grabbing duration-0' : 'cursor-grab duration-300'
-      } ${className}`}
+      }`}
       style={{
         left: `${position.x}px`,
         top: `${position.y}px`,
         transform: 'translate3d(0, 0, 0)',
       }}
-      ref={petRef}
     >
-      {/* Speech bubble positioned intelligently based on edge proximity */}
-      {showSpeech && (checkInPrompt || insightMessage) && (
-        <div
-          className={`absolute bottom-full mb-3 ${
-            isNearRightEdge ? 'right-0' : 'left-0'
-          }`}
-          style={{ width: '280px' }}
-        >
-          <SpeechBubble
-            prompt={checkInPrompt}
-            message={insightMessage}
-            locale={locale}
-            currency={currency}
-            onPay={onPayBill}
-            onSnooze={onSnoozeBill}
-            onEditAmount={onEditAmountBill}
-            onDismiss={() => setShowSpeech(false)}
-            tailPosition={isNearRightEdge ? 'bottom' : 'bottom'}
-          />
-        </div>
-      )}
-
-      {/* The Draggable Kawaii Frog Mascot */}
+      {/* The draggable mascot */}
       <div
         onMouseDown={handleMouseDown}
         onTouchStart={handleTouchStart}
@@ -299,19 +222,6 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
         {/* Hover drag hint pill */}
         <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center gap-1 px-2 py-0.5 rounded-full bg-neutral-900/80 text-white text-[10px] whitespace-nowrap shadow-sm">
           <span>{translate(locale, 'pet.drag_me')}</span>
-          {onToggleEnabled && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleEnabled(false);
-              }}
-              className="ml-1 text-neutral-400 hover:text-white pointer-events-auto"
-              title={translate(locale, 'pet.disable_roaming')}
-            >
-              ✕
-            </button>
-          )}
         </div>
     </aside>
   );

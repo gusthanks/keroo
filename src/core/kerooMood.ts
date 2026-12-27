@@ -32,12 +32,7 @@ import type {
 } from '../types';
 export type { KerooMood } from '../types';
 import { assertIntegerCents } from './currency';
-import {
-  advanceNextDueDate,
-  getCalendarDayDifference,
-  addDaysToISODate,
-  evaluateSubscriptionStatus,
-} from './subscriptions';
+import { advanceNextDueDate } from './subscriptions';
 import { getLocalTodayISO } from './dates';
 
 /** Generates a unique id (crypto.randomUUID when available, timestamp fallback otherwise). */
@@ -64,14 +59,6 @@ export type KerooPose =
   | 'cheeky_tongue'
   | 'coin_swallowing'
   | 'curious_head_tilt';
-
-export const KEROO_MOODS = {
-  THRIVING: 'thriving',
-  CALM: 'calm',
-  ALERT: 'alert',
-  SWEATING: 'sweating',
-  SLEEPY: 'sleepy',
-} as const;
 
 export interface KerooMetrics {
   lastInteractionDays: number;
@@ -100,16 +87,6 @@ export interface KerooMoodEvaluation {
   timestamp: number;
   toString(): string;
   valueOf(): string;
-}
-
-export interface BillCheckInPrompt {
-  bill: RecurringBill;
-  urgency: 'overdue' | 'due_today' | 'due_soon';
-  daysDelta: number; // negative if overdue, 0 if today, 1..3 if soon
-  promptText: string;
-  promptTextPt: string;
-  promptTextEn: string;
-  suggestedActions: ('pay' | 'snooze' | 'edit_amount')[];
 }
 
 export interface BillPaymentActionResult {
@@ -338,121 +315,6 @@ export function evaluateKerooMood(metrics: KerooMetrics): KerooMoodEvaluation {
 // Proactive Bill Check-In Queue Generator
 // ============================================================================
 
-/**
- * Returns the highest priority bill check-in prompt for Keroo's speech bubble,
- * or null if no bills require immediate user confirmation.
- *
- * Prioritizes:
- * 1. OVERDUE bills (oldest overdue first, then largest amount).
- * 2. DUE_TODAY bills (largest amount first).
- * 3. DUE_SOON bills (due in 1, 2, or 3 days; soonest first, then largest amount).
- *
- * Filters out:
- * - Inactive bills (isActive === false)
- * - Already settled bills (paymentStatus === 'PAID_OK')
- * - Currently snoozed bills (snoozedUntilDate > referenceDate)
- */
-export function getUpcomingBillCheckIn(
-  bills: RecurringBill[],
-  referenceDate: ISODate
-): BillCheckInPrompt | null {
-  const eligible: {
-    bill: RecurringBill;
-    urgency: 'overdue' | 'due_today' | 'due_soon';
-    daysDelta: number;
-    priorityRank: number;
-  }[] = [];
-
-  for (const bill of bills) {
-    if (!bill.isActive) continue;
-
-    // Check snooze
-    if (bill.snoozedUntilDate && bill.snoozedUntilDate > referenceDate) {
-      continue;
-    }
-
-    const daysDelta = getCalendarDayDifference(referenceDate, bill.nextDueDate);
-    const status = evaluateSubscriptionStatus(
-      {
-        nextDueDate: bill.nextDueDate,
-        paymentStatus: bill.paymentStatus,
-        lastPaymentDate: bill.lastPaymentDate,
-      },
-      referenceDate
-    );
-
-    if (status === 'PAID_OK' || status === 'UPCOMING_SAFE') {
-      continue;
-    }
-
-    if (status === 'OVERDUE' || daysDelta < 0) {
-      // Priority tier 1: Overdue. Smaller daysDelta = more overdue = higher priority
-      eligible.push({
-        bill,
-        urgency: 'overdue',
-        daysDelta,
-        priorityRank: 1000 + daysDelta,
-      });
-    } else if (status === 'DUE_TODAY' || daysDelta === 0) {
-      // Priority tier 2: Due today
-      eligible.push({
-        bill,
-        urgency: 'due_today',
-        daysDelta: 0,
-        priorityRank: 2000,
-      });
-    } else if (status === 'DUE_SOON' || (daysDelta >= 1 && daysDelta <= 3)) {
-      // Priority tier 3: Due soon (1..3 days)
-      eligible.push({
-        bill,
-        urgency: 'due_soon',
-        daysDelta,
-        priorityRank: 3000 + daysDelta,
-      });
-    }
-  }
-
-  if (eligible.length === 0) {
-    return null;
-  }
-
-  // Sort: lowest priorityRank first, then highest amountCents first
-  eligible.sort((a, b) => {
-    if (a.priorityRank !== b.priorityRank) {
-      return a.priorityRank - b.priorityRank;
-    }
-    return b.bill.amountCents - a.bill.amountCents;
-  });
-
-  const top = eligible[0];
-  const { bill, urgency, daysDelta } = top;
-
-  let promptTextPt: string;
-  let promptTextEn: string;
-
-  if (urgency === 'overdue') {
-    const absDays = Math.abs(daysDelta);
-    promptTextPt = `Você já pagou ${bill.name}? Ela venceu há ${absDays} dia${absDays === 1 ? '' : 's'}!`;
-    promptTextEn = `Did you already pay ${bill.name}? It was due ${absDays} day${absDays === 1 ? '' : 's'} ago!`;
-  } else if (urgency === 'due_today') {
-    promptTextPt = `Você já pagou ${bill.name}? O boleto vence hoje!`;
-    promptTextEn = `Did you already pay ${bill.name}? It is due today!`;
-  } else {
-    promptTextPt = `Lembrete: ${bill.name} vence em ${daysDelta} dia${daysDelta === 1 ? '' : 's'}!`;
-    promptTextEn = `Reminder: ${bill.name} is due in ${daysDelta} day${daysDelta === 1 ? '' : 's'}!`;
-  }
-
-  return {
-    bill,
-    urgency,
-    daysDelta,
-    promptText: promptTextPt,
-    promptTextPt,
-    promptTextEn,
-    suggestedActions: ['pay', 'snooze', 'edit_amount'],
-  };
-}
-
 // ============================================================================
 // Bill Check-In Action Handlers
 // ============================================================================
@@ -588,48 +450,5 @@ export async function handleBillPaymentAction(
   return {
     updatedBill,
     paymentTransaction,
-  };
-}
-
-/**
- * Handles the `[⏰ Snooze]` check-in action:
- * Snoozes the bill reminder by the specified number of days (default: 1 day).
- */
-export function handleBillSnoozeAction(
-  bill: RecurringBill,
-  referenceDate: ISODate = getLocalTodayISO(),
-  snoozeDays = 1
-): RecurringBill {
-  if (!Number.isInteger(snoozeDays) || snoozeDays < 1) {
-    throw new RangeError(
-      `[KerooMoodError] handleBillSnoozeAction: snoozeDays must be an integer >= 1 (received ${snoozeDays})`
-    );
-  }
-  const snoozedUntilDate = addDaysToISODate(referenceDate, snoozeDays);
-
-  return {
-    ...bill,
-    snoozedUntilDate,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-/**
- * Handles the `[✏️ Edit amount]` check-in action:
- * Modifies the recurring bill's amount in integer cents.
- */
-export function handleBillEditAmountAction(
-  bill: RecurringBill,
-  newAmountCents: Cents
-): RecurringBill {
-  assertIntegerCents(newAmountCents, 'handleBillEditAmountAction: newAmountCents');
-  if (newAmountCents <= 0) {
-    throw new RangeError('[KerooMoodError] Bill amount must be positive');
-  }
-
-  return {
-    ...bill,
-    amountCents: newAmountCents,
-    updatedAt: new Date().toISOString(),
   };
 }

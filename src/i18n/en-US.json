@@ -15,20 +15,12 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
-    "delete": "Delete",
-    "edit": "Edit",
     "back": "Back",
     "next": "Next",
-    "finish": "Finish",
-    "confirm": "Confirm",
     "close": "Close",
     "loading": "Loading…",
-    "success": "Success",
-    "error": "Error",
     "add_transaction": "New Transaction",
     "search_placeholder": "Search Keroo (Cmd+K)…",
-    "view_all": "View all",
-    "all_accounts": "All Accounts",
     "date": "Date",
     "value": "Amount",
     "category": "Category",
@@ -57,7 +49,6 @@
   },
   "onboarding": {
     "wizard_title": "Welcome to Keroo!",
-    "wizard_subtitle": "Set up your financial workspace in under 1 minute.",
     "step1_title": "Select Language",
     "step1_desc": "You can change your language anytime in settings.",
     "step2_title": "Base Currency",
@@ -99,10 +90,8 @@
     "mood_alert": "Alert",
     "mood_sweating": "Let's get organized",
     "mood_sleepy": "Sleepy",
-    "coin_action": "Your finance companion",
     "roaming_aria": "Keroo floating companion mascot",
     "drag_me": "Drag me!",
-    "disable_roaming": "Disable roaming",
     "aria": {
       "default_sitting": "Keroo, your friendly finance frog companion",
       "waterfall_tears": "Keroo attentively helping you organize your bills",
@@ -118,33 +107,12 @@
     "play": "Play with Keroo"
   },
   "dashboard": {
-    "net_worth": "Net Worth",
-    "income": "Monthly Income",
-    "expenses": "Monthly Expenses",
-    "liquid_cash": "Immediate Liquid Cash",
-    "next_30_days": "30-Day Obligations",
-    "bills_radar": "Recurring Bills & Radar",
-    "insights_title": "Keroo Financial Insights",
-    "recent_transactions": "Recent Transactions",
-    "all_clear": "All clear! No bills due in the next 3 days.",
-    "local_badge": "100% local",
-    "budget_target": "Target: {amount}",
-    "overspent_count": "{count} over budget",
-    "radar_subtitle": "Overdue bills and upcoming within 3 days",
-    "radar_empty_active": "No bills overdue or due in the next 3 days.",
-    "radar_empty_none": "No recurring bills configured.",
-    "insights_subtitle": "Deterministic local heuristics without external telemetry",
-    "insights_empty": "No atypical spending anomalies detected. All balanced!",
-    "transactions_empty": "No transactions recorded yet.",
-    "col_payee": "Description / Payee",
     "bill_payment_note": "Recurring payment: {name}",
     "backup_reminder_never": "Your data lives only on this device and no backup has been exported yet.",
     "backup_reminder_days": "Your data lives only on this device and the last backup is {days} days old.",
     "backup_reminder_btn": "Back up now"
   },
   "accounts": {
-    "title": "Accounts & Ledger",
-    "total_balance": "Total Consolidated Balance",
     "new_account": "New Account",
     "import_statement": "Import Statement",
     "new_transaction": "New Transaction",
@@ -247,10 +215,8 @@
     "limit_field": "Credit limit"
   },
   "credit_cards": {
-    "title": "Credit Cards & Installments",
     "subtitle": "Cards and installments",
     "new_plan": "New Installment Plan (1x-24x)",
-    "used_limit": "Used Credit Limit",
     "timeline_title": "Future Installments Timeline",
     "active_plans": "Active Installment Plans",
     "err_no_cycle": "This card has no closing/due day. Set them under Accounts before creating installments.",
@@ -261,10 +227,6 @@
     "no_cards_desc": "Add a credit card under Accounts to manage installments and statements.",
     "closes_day": "Closes: day {day}",
     "due_day": "Due: day {day}",
-    "card_badge": "Card",
-    "statement_used": "Statement / Used Limit",
-    "limit_label": "Limit: {amount}",
-    "available_label": "Avail: {amount}",
     "timeline_subtitle": "Future monthly commitments contracted as card installments",
     "current_month": "(Current)",
     "installments_count": "Parcels: {count}",
@@ -299,7 +261,6 @@
     "later_months": "Later installments"
   },
   "subscriptions": {
-    "title": "Subscriptions & Recurring Bills",
     "subtitle": "Bills and subscriptions coming due",
     "annual_impact": "Total Annualized Commitment",
     "monthly_equiv": "Average Monthly Equivalent",
@@ -324,7 +285,6 @@
     },
     "active_count": "Active: {count}",
     "budget_weight": "Weighing on the current budget",
-    "keroo_hint": "Keroo watches your bills up to 3 days ahead so you never miss a due date.",
     "list_title": "Registered Subscriptions & Bills",
     "list_count": "Registered: {count}",
     "empty": "No subscriptions registered yet. Click \"New Subscription\" to get started.",
@@ -340,7 +300,6 @@
     "pay_account_label": "Payment Account",
     "save_button": "Save Subscription",
     "err_account_not_found": "Payment account not found.",
-    "err_no_account": "No payment account available. Add an account under Accounts.",
     "err_pay": "Error recording payment",
     "err_snooze": "Error snoozing reminder",
     "err_invalid_start": "Invalid start date.",
@@ -350,7 +309,6 @@
     "err_delete": "Could not remove this bill."
   },
   "piggy_banks": {
-    "title": "Piggy Banks & Savings Goals",
     "subtitle": "Save with visual targets, monthly pacing, and Keroo celebration",
     "total_saved": "Total Saved",
     "global_target": "Global Target",
@@ -360,7 +318,6 @@
     "active_count": "Active: {count}",
     "global_progress": "{percent}% of the global target reached",
     "set_goals": "Set your goals",
-    "keroo_hint": "Every deposit feeds Keroo! He celebrates by swallowing the golden lucky coin.",
     "empty_title": "No piggy banks yet",
     "empty_desc": "Create your first piggy bank (Emergency Fund, Trip, New Car) and track your progress month by month.",
     "create_first": "Create First Piggy Bank",
@@ -389,14 +346,12 @@
     "target_placeholder": "e.g. 5000.00",
     "deadline_label": "Deadline (optional)",
     "create_button": "Create Piggy Bank",
-    "err_no_account": "Add an account before moving money in or out of the piggy bank.",
     "err_exceeds": "Amount exceeds what is saved in the piggy bank ({amount}).",
     "err_generic": "Could not complete the transaction.",
     "deposit_note": "Deposit into piggy bank {name}",
     "withdraw_note": "Withdrawal from piggy bank {name}"
   },
   "split": {
-    "title": "Split Expenses & Friends (IOUs)",
     "subtitle": "Fair 50/50 split with odd-cent payer absorption and 1-click settlement",
     "new_expense": "Split Expense",
     "new_contact": "New Friend / Contact",
@@ -567,17 +522,6 @@
     "switch_language": "Switch language ({lang})",
     "mascot_aria": "Keroo Frog"
   },
-  "speech": {
-    "overdue_title": "Overdue Bill Alert!",
-    "due_today_title": "Bill Due Today!",
-    "upcoming_title": "Upcoming Bill Reminder",
-    "close": "Close bubble",
-    "amount_label": "Amount:",
-    "adjust_amount_label": "Adjust bill amount:",
-    "paid": "Paid!",
-    "snooze": "Snooze",
-    "edit": "Edit"
-  },
   "command": {
     "new_tx_desc": "Log income or expense",
     "new_piggy_desc": "Create savings goal",
@@ -717,34 +661,6 @@
       "GENERIC": "That did not work. Try again."
     }
   },
-  "insights": {
-    "delivery_spike": {
-      "title": "Takeout is catching up with groceries",
-      "message": "You've spent {delivery} on takeout this month, {percent}% of your grocery spending ({grocery}). Cook at home tonight?",
-      "message_no_grocery": "You've spent {delivery} on takeout this month and nothing on groceries yet. Cook at home tonight?"
-    },
-    "category_surge": {
-      "title": "{category} spending is up",
-      "title_unnamed": "Spending is up in one category",
-      "message": "You've spent {current} on {category} this month, {percent}% above your 3-month average of {average}.",
-      "message_unnamed": "You've spent {current} in this category this month, {percent}% above your 3-month average of {average}."
-    },
-    "installment_relief": {
-      "title": "Card installments are easing up",
-      "message_finished": "Your last card installments are on this month's statement. Next month you'll have {amount} more to spare.",
-      "message_lower": "Your card installments drop by {amount} next month. That's extra room for savings."
-    },
-    "subscriptions": {
-      "title": "Your subscriptions over a year",
-      "message_one": "You have 1 active subscription. It costs {annual} a year, about {monthly} a month.",
-      "message_other": "You have {count} active subscriptions. Together they cost {annual} a year, about {monthly} a month."
-    },
-    "split_receivables": {
-      "title": "Friends owe you money",
-      "message_named": "You're owed {amount} from shared expenses ({names}). Maybe time for a friendly nudge?",
-      "message": "You're owed {amount} from shared expenses. Maybe time for a friendly nudge?"
-    }
-  },
   "manage": {
     "save": "Save",
     "delete": "Delete",
@@ -776,7 +692,6 @@
     "due_today": "Due today",
     "due_in": "Due in {count} days",
     "paid_button": "Paid",
-    "err_no_account": "Record one expense first, so there is a payment method.",
     "by_category": "On what",
     "no_entries": "Nothing recorded this month.",
     "first_expense": "Add an expense",

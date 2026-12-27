@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Sidebar, type ViewId } from './Sidebar';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
-import { RoamingCompanion, type RoamingCompanionProps } from '../keroo/RoamingCompanion';
+import { RoamingCompanion } from '../keroo/RoamingCompanion';
 import type { KerooMood, SupportedCurrency, SupportedTheme } from '../../types';
 import { useTranslation } from '../../i18n';
 
@@ -22,7 +22,6 @@ export interface AppLayoutProps {
   onLock?: () => void;
   onQuickAdd?: () => void;
   roamingPetEnabled?: boolean;
-  roamingProps?: Partial<RoamingCompanionProps>;
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({
@@ -40,7 +39,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onLock,
   onQuickAdd,
   roamingPetEnabled = true,
-  roamingProps,
 }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { language } = useTranslation();
@@ -97,13 +95,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       {/* 4. Roaming Mascot Companion Overlay Layer */}
       {roamingPetEnabled && (
         <div className="hidden md:block">
-          <RoamingCompanion
-            mood={mood}
-            enabled={roamingPetEnabled}
-            currency={currency}
-            locale={language}
-            {...roamingProps}
-          />
+          <RoamingCompanion mood={mood} locale={language} />
         </div>
       )}
     </div>

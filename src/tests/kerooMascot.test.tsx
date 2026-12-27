@@ -1,23 +1,19 @@
 /**
  * src/tests/kerooMascot.test.tsx
  *
- * Component Test Suite for Kawaii Doodle Frog Mascot, Speech Bubble & Roaming Companion.
+ * Component tests for the mascot and the roaming companion.
  * Verifies:
  * 1. React rendering of all 10 mascot poses.
  * 2. Jin Chan Golden Fortune Coin prop interactions (mouth clamp, flipping, hugging, polishing).
  * 3. Configurable sizing and accessible ARIA attributes.
- * 4. Interactive SpeechBubble 1-click actions ([✅ Já paguei!], [⏰ Lembrar amanhã], [✏️ Ajustar valor]).
- * 5. RoamingCompanion layer rendering, toggle enablement, and drag container structure.
+ * 4. RoamingCompanion layer rendering, pose changes and dragging.
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { KerooMascot, type MascotCoinProp } from '../components/keroo/KerooMascot';
-import { SpeechBubble } from '../components/keroo/SpeechBubble';
 import { RoamingCompanion } from '../components/keroo/RoamingCompanion';
 import type { KerooPose } from '../core/kerooMood';
-import type { BillCheckInPrompt } from '../core/kerooMood';
-import type { RecurringBill } from '../types';
 
 describe('Keroo Mascot & Companion Components', () => {
   describe('KerooMascot Visual Poses', () => {
@@ -90,140 +86,12 @@ describe('Keroo Mascot & Companion Components', () => {
     });
   });
 
-  describe('SpeechBubble Component', () => {
-    const mockBill: RecurringBill = {
-      id: 'bill_test_speech',
-      name: 'Netflix Premium',
-      amountCents: 5590, // R$ 55,90
-      currency: 'BRL',
-      cadence: 'monthly',
-      anchorDay: 18,
-      startDate: '2026-01-18',
-      nextDueDate: '2026-10-18',
-      paymentStatus: 'DUE_SOON',
-      categoryId: 'cat_stream',
-      paymentAccountId: 'acc_card',
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: '2026-01-01',
-      updatedAt: '2026-10-01',
-    };
-
-    const mockPrompt: BillCheckInPrompt = {
-      bill: mockBill,
-      urgency: 'due_soon',
-      daysDelta: 1,
-      promptText: 'Lembrete: Netflix Premium vence em 1 dia!',
-      promptTextPt: 'Lembrete: Netflix Premium vence em 1 dia!',
-      promptTextEn: 'Reminder: Netflix Premium is due in 1 day!',
-      suggestedActions: ['pay', 'snooze', 'edit_amount'],
-    };
-
-    it('renders message, title, and formatted bill amount', () => {
-      render(
-        <SpeechBubble
-          prompt={mockPrompt}
-          locale="pt-BR"
-          currency="BRL"
-        />
-      );
-
-      expect(screen.getByTestId('keroo-speech-bubble')).toBeInTheDocument();
-      expect(screen.getByText('Lembrete: Netflix Premium vence em 1 dia!')).toBeInTheDocument();
-      expect(screen.getByText('R$ 55,90')).toBeInTheDocument();
-    });
-
-    it('fires onPay callback when [✅ Já paguei!] button is clicked', async () => {
-      const handlePay = vi.fn();
-      render(
-        <SpeechBubble
-          prompt={mockPrompt}
-          onPay={handlePay}
-        />
-      );
-
-      const payBtn = screen.getByTestId('action-pay');
-      await act(async () => {
-        fireEvent.click(payBtn);
-      });
-      expect(handlePay).toHaveBeenCalledWith(mockBill, 5590);
-    });
-
-    it('fires onSnooze callback when [⏰ Lembrar amanhã] button is clicked', async () => {
-      const handleSnooze = vi.fn();
-      render(
-        <SpeechBubble
-          prompt={mockPrompt}
-          onSnooze={handleSnooze}
-        />
-      );
-
-      const snoozeBtn = screen.getByTestId('action-snooze');
-      await act(async () => {
-        fireEvent.click(snoozeBtn);
-      });
-      expect(handleSnooze).toHaveBeenCalledWith(mockBill);
-    });
-
-    it('expands inline numeric editor when [✏️ Ajustar valor] is clicked and allows saving', async () => {
-      const handleEdit = vi.fn();
-      render(
-        <SpeechBubble
-          prompt={mockPrompt}
-          onEditAmount={handleEdit}
-        />
-      );
-
-      const editBtn = screen.getByTestId('action-edit-amount');
-      await act(async () => {
-        fireEvent.click(editBtn);
-      });
-
-      // Verify inline input is now displayed
-      const input = screen.getByPlaceholderText('R$ 0,00');
-      expect(input).toBeInTheDocument();
-
-      // Change input to R$ 60,00
-      fireEvent.change(input, { target: { value: '60,00' } });
-
-      const saveBtn = screen.getByText('Salvar');
-      await act(async () => {
-        fireEvent.click(saveBtn);
-      });
-
-      expect(handleEdit).toHaveBeenCalledWith(mockBill, 6000);
-    });
-
-    it('fires onDismiss callback when close icon is clicked', () => {
-      const handleDismiss = vi.fn();
-      render(
-        <SpeechBubble
-          prompt={mockPrompt}
-          onDismiss={handleDismiss}
-        />
-      );
-
-      const closeBtn = screen.getByLabelText('Fechar balão');
-      fireEvent.click(closeBtn);
-      expect(handleDismiss).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('RoamingCompanion Layer', () => {
-    it('can be disabled and enabled on the same mounted component', () => {
-      const { rerender } = render(<RoamingCompanion enabled mood="calm" />);
-      rerender(<RoamingCompanion enabled={false} mood="calm" />);
-      expect(screen.queryByTestId('roaming-companion-layer')).not.toBeInTheDocument();
-      rerender(<RoamingCompanion enabled mood="calm" />);
-      expect(screen.getByTestId('roaming-companion-layer')).toBeInTheDocument();
-    });
-
-    it('updates the pose when an external event supplies a new initialPose', () => {
-      const { rerender } = render(<RoamingCompanion initialPose="default_sitting" />);
-      rerender(<RoamingCompanion initialPose="coin_swallowing" />);
-      expect(screen.getByTestId('keroo-mascot-container')).toHaveAttribute('data-pose', 'coin_swallowing');
-      expect(screen.getByTestId('keroo-mascot-container')).toHaveAttribute('data-presentation', 'saving');
+    it('follows the mood when it changes', () => {
+      const { rerender } = render(<RoamingCompanion mood="calm" />);
+      rerender(<RoamingCompanion mood="sleepy" />);
+      expect(screen.getByTestId('keroo-mascot-container')).toHaveAttribute('data-pose', 'sleeping_bubble');
+      expect(screen.getByTestId('keroo-mascot-container')).toHaveAttribute('data-presentation', 'rest');
     });
 
     it('cycles poses from the keyboard', () => {
@@ -242,37 +110,16 @@ describe('Keroo Mascot & Companion Components', () => {
       expect(screen.getByTestId('keroo-mascot-container')).toHaveAttribute('data-pose', 'default_sitting');
     });
 
-    it('renders floating companion layer when enabled={true}', () => {
-      render(
-        <RoamingCompanion
-          enabled={true}
-          mood="thriving"
-          insightMessage="Economias a todo vapor!"
-        />
-      );
+    it('renders the floating layer with the mascot', () => {
+      render(<RoamingCompanion mood="thriving" />);
 
       expect(screen.getByTestId('roaming-companion-layer')).toBeInTheDocument();
       expect(screen.getByTestId('roaming-pet-avatar')).toBeInTheDocument();
-      expect(screen.getByText('Economias a todo vapor!')).toBeInTheDocument();
-    });
-
-    it('returns null and does not render when enabled={false}', () => {
-      render(
-        <RoamingCompanion
-          enabled={false}
-          mood="thriving"
-        />
-      );
-
-      expect(screen.queryByTestId('roaming-companion-layer')).not.toBeInTheDocument();
     });
 
     it('cycles humorous poses on direct click', () => {
       render(
-        <RoamingCompanion
-          enabled={true}
-          mood="calm"
-        />
+        <RoamingCompanion mood="calm" />
       );
 
       const petAvatar = screen.getByTestId('roaming-pet-avatar');
