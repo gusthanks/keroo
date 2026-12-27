@@ -2,21 +2,13 @@ import React, { useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
-import type {
-  InterestType,
-  SupportedCurrency,
-} from '../types';
-import {
-  createInstallmentPlan,
-} from '../core/installments';
+import type { Account, SupportedCurrency } from '../types';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
-import { getLocalTodayISO, getLocalYearMonth, formatDateForLocale } from '../core/dates';
-import { parsePercentInput } from '../core/accountForms';
+import { getLocalYearMonth, formatDateForLocale } from '../core/dates';
+import { parseDayOfMonth } from '../core/accountForms';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
-import { Input } from '../components/common/Input';
-import { Modal } from '../components/common/Modal';
 import { ProgressBar } from '../components/common/ProgressBar';
 import {
   CreditCard as CreditCardIcon,
@@ -25,13 +17,12 @@ import {
   Clock,
   Layers,
 } from 'lucide-react';
-import type { Account } from '../types';
 import { committedInstallments, monthEntries, shiftMonth, sumEntries } from '../core/spending';
 import { monthName } from '../components/common/MonthSwitcher';
 import { removeAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
-import { SelectField } from '../components/common/SelectField';
 import { EditButton } from '../components/common/EditButton';
+import { PurchaseDialog } from '../components/cards/PurchaseDialog';
 
 export interface CreditCardsViewProps {
   currency?: SupportedCurrency;
@@ -39,7 +30,6 @@ export interface CreditCardsViewProps {
 
 export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BRL' }) => {
   const { t, language } = useTranslation();
-  const today = getLocalTodayISO();
   const currentYearMonth = getLocalYearMonth();
 
   // Queries
@@ -55,15 +45,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
 
   // Modal State
   const [isAddPlanOpen, setIsAddPlanOpen] = useState(false);
-  const [selectedCardId, setSelectedCardId] = useState('');
-  const [description, setDescription] = useState('');
-  const [amountStr, setAmountStr] = useState('');
-  const [numInstallments, setNumInstallments] = useState<number>(3);
-  const [purchaseDate, setPurchaseDate] = useState(today);
-  const [interestType, setInterestType] = useState<InterestType>('none');
-  const [monthlyInterestRatePercent, setMonthlyInterestRatePercent] = useState('1,99');
-  const [rateError, setRateError] = useState<string | null>(null);
-  const [planError, setPlanError] = useState<string | null>(null);
   const [selectedMonthsProjection, setSelectedMonthsProjection] = useState<number>(12);
 
   // What each coming month takes: one parcel per month from the month of the purchase, as on Home.
@@ -82,100 +63,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
     return Math.max(1, ...timeline.map((m) => m.totalAmountCents));
   }, [timeline]);
 
-  // Handle Create Installment Plan
-  const handleCreatePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRateError(null);
-    setPlanError(null);
-    const principalCents = parseCurrencyToCents(amountStr, { locale: language, currency });
-    if (principalCents <= 0) return;
-
-    const targetCard =
-      creditCards.find((c) => c.id === selectedCardId) || creditCards[0];
-    if (!targetCard) return;
-
-    // No silent 10/17 defaults: the statement cycle must be configured on the card
-    if (!targetCard.closingDay || !targetCard.dueDay) {
-      setPlanError(t('credit_cards.err_no_cycle'));
-      return;
-    }
-    const closingDay = targetCard.closingDay;
-    const dueDay = targetCard.dueDay;
-
-    let rate: number | undefined;
-    if (interestType === 'compound_monthly') {
-      const percent = parsePercentInput(monthlyInterestRatePercent);
-      if (percent === null || !(percent > 0)) {
-        setRateError(t('credit_cards.err_rate'));
-        return;
-      }
-      rate = percent / 100;
-    }
-
-    const plan = createInstallmentPlan({
-      accountId: targetCard.id,
-      description: description.trim(),
-      principalCents,
-      totalInstallments: numInstallments,
-      purchaseDate,
-      closingDay,
-      dueDay,
-      interestType,
-      monthlyInterestRate: rate,
-    });
-
-    try {
-      await db.transaction('rw', [db.installment_plans, db.accounts, db.transactions], async () => {
-        // Re-read the card inside the transaction (never trust the render closure)
-        const freshCard = await db.accounts.get(targetCard.id);
-        if (!freshCard) {
-          throw new Error(t('credit_cards.err_card_not_found'));
-        }
-
-        await db.installment_plans.add(plan);
-
-        // Create transaction for the initial liability / account balance impact
-        const txId = crypto.randomUUID();
-        await db.transactions.add({
-          id: txId,
-          accountId: targetCard.id,
-          date: purchaseDate,
-          amountCents: plan.installments[0]?.amountCents ?? principalCents,
-          type: 'cc_installment',
-          categoryId: null,
-          payee: description.trim(),
-          // Persisted ledger note, written in the active language (same wording as the demo seed).
-          notes: t('credit_cards.installment_note', {
-            index: 1,
-            total: numInstallments,
-            description: description.trim(),
-          }),
-          status: 'cleared',
-          installmentPlanId: plan.id,
-          installmentIndex: 1,
-          totalInstallments: numInstallments,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        });
-
-        // Update card balance by the full plan liability (principal + interest)
-        await db.accounts.update(freshCard.id, {
-          currentBalanceCents: freshCard.currentBalanceCents - plan.totalAmountCents,
-          updatedAt: new Date().toISOString(),
-        });
-      });
-    } catch (err: any) {
-      setPlanError(err?.message || t('credit_cards.err_save'));
-      return;
-    }
-
-    // Reset Form
-    setDescription('');
-    setAmountStr('');
-    setNumInstallments(3);
-    setIsAddPlanOpen(false);
-  };
-
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -193,10 +80,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
         <Button
           variant="primary"
           size="sm"
-          onClick={() => {
-            setSelectedCardId(creditCards[0]?.id || '');
-            setIsAddPlanOpen(true);
-          }}
+          onClick={() => setIsAddPlanOpen(true)}
           leadingIcon={<Plus className="w-4 h-4" />}
           disabled={creditCards.length === 0}
         >
@@ -247,7 +131,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                       </span>
                     </div>
                   </div>
-<EditButton name={card.name} onClick={() => setManaged(card)} />
+                  <EditButton name={card.name} onClick={() => setManaged(card)} />
                 </div>
 
                 <dl className="grid grid-cols-2 gap-3 tabular-nums">
@@ -421,125 +305,12 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
         )}
       </Card>
 
-      {/* Modal: Add Purchase / Installment Plan */}
-      <Modal
+      <PurchaseDialog
+        currency={currency}
+        cards={creditCards}
         isOpen={isAddPlanOpen}
         onClose={() => setIsAddPlanOpen(false)}
-        title={t('credit_cards.modal_title')}
-        subtitle={t('credit_cards.modal_subtitle')}
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreatePlan} className="space-y-4">
-          <Input
-            label={t('credit_cards.desc_label')}
-            placeholder={t('credit_cards.desc_placeholder')}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            required
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label={t('credit_cards.principal_label')}
-              placeholder={t('common.amount_placeholder')}
-              inputMode="decimal"
-              value={amountStr}
-              onChange={(e) => setAmountStr(e.target.value)}
-              required
-            />
-            <SelectField
-              label={t('credit_cards.num_installments_label')}
-              value={numInstallments}
-              onChange={(e) => setNumInstallments(parseInt(e.target.value, 10))}
-            >
-              {[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map((n) => (
-                <option key={n} value={n}>
-                  {n}x {n === 1 ? t('credit_cards.upfront_hint') : ''}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <SelectField
-              label={t('accounts.type.credit_card')}
-              value={selectedCardId}
-              onChange={(e) => setSelectedCardId(e.target.value)}
-            >
-              {creditCards.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {t('credit_cards.card_option', { name: c.name, day: c.closingDay ?? '—' })}
-                </option>
-              ))}
-            </SelectField>
-
-            <Input
-              type="date"
-              label={t('credit_cards.purchase_date_label')}
-              value={purchaseDate}
-              onChange={(e) => setPurchaseDate(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-border-subtle">
-            <label className="text-xs font-medium text-text-primary block">
-              {t('credit_cards.interest_type_label')}
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setInterestType('none')}
-                className={`p-2.5 rounded-xl border text-xs font-medium transition-colors ${
-                  interestType === 'none'
-                    ? 'border-brand bg-brand-subtle text-brand-text'
-                    : 'border-border-subtle text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {t('credit_cards.interest_none_button')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInterestType('compound_monthly')}
-                className={`p-2.5 rounded-xl border text-xs font-medium transition-colors ${
-                  interestType === 'compound_monthly'
-                    ? 'border-warning bg-warning-subtle text-warning'
-                    : 'border-border-subtle text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {t('credit_cards.interest_monthly_button')}
-              </button>
-            </div>
-
-            {interestType === 'compound_monthly' && (
-              <Input
-                label={t('credit_cards.rate_label')}
-                placeholder={t('credit_cards.rate_placeholder')}
-                inputMode="decimal"
-                value={monthlyInterestRatePercent}
-                onChange={(e) => setMonthlyInterestRatePercent(e.target.value)}
-                error={rateError ?? undefined}
-                helperText={t('credit_cards.rate_helper')}
-              />
-            )}
-          </div>
-
-          {planError && (
-            <p className="text-xs text-danger font-medium" role="alert">
-              {planError}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsAddPlanOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('credit_cards.save_button')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      />
 
       {managed && (
         <EditDialog
@@ -553,7 +324,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
           onClose={() => setManaged(null)}
           onSave={async (v) => {
             if (!v.name.trim()) return t('manage.err_name');
-            const day = (x: string) => (x === '' ? undefined : /^\d{1,2}$/.test(x) && +x >= 1 && +x <= 31 ? +x : null);
+            const day = (x: string) => (x === '' ? undefined : parseDayOfMonth(x));
             const closingDay = day(v.closing);
             const dueDay = day(v.due);
             if (closingDay === null || dueDay === null) return t('manage.err_value');

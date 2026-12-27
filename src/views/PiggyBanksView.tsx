@@ -1,16 +1,13 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
-import { accountDefaults } from '../i18n/accountDefaults';
 import type { Cents, PiggyBank, SupportedCurrency } from '../types';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
 import { getLocalTodayISO } from '../core/dates';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
-import { Input } from '../components/common/Input';
-import { Modal } from '../components/common/Modal';
 import { ProgressBar } from '../components/common/ProgressBar';
 import { KerooMascot } from '../components/keroo/KerooMascot';
 import {
@@ -20,10 +17,10 @@ import {
   ArrowUpRight,
   Calendar,
 } from 'lucide-react';
-import { ensureAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
-import { SelectField } from '../components/common/SelectField';
 import { EditButton } from '../components/common/EditButton';
+import { GoalDialog } from '../components/savings/GoalDialog';
+import { MovementDialog } from '../components/savings/MovementDialog';
 
 export interface PiggyBanksViewProps {
   currency?: SupportedCurrency;
@@ -32,9 +29,6 @@ export interface PiggyBanksViewProps {
   /** Called once initialOpenCreate has been consumed. */
   onInitialOpenCreateHandled?: () => void;
 }
-
-/** Thrown inside the Dexie transaction to abort a withdrawal that exceeds the saved amount. */
-class InsufficientPiggyFundsError extends Error {}
 
 export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
   currency = 'BRL',
@@ -49,28 +43,15 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
   const [managed, setManaged] = useState<PiggyBank | null>(null);
   const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.isArchived).toArray(), [], []);
 
-  // Modals & Active Cofrinho state
+  // Dialogs
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isDepositWithdrawOpen, setIsDepositWithdrawOpen] = useState(false);
-  const [activePiggy, setActivePiggy] = useState<PiggyBank | null>(null);
-  const [actionType, setActionType] = useState<'deposit' | 'withdraw'>('deposit');
-  const [amountInputStr, setAmountInputStr] = useState('');
-  const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [movementError, setMovementError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const submittingRef = useRef(false);
+  const [movement, setMovement] = useState<{ goal: PiggyBank; action: 'deposit' | 'withdraw' } | null>(null);
 
   useEffect(() => {
     if (!initialOpenCreate) return;
     setIsCreateOpen(true);
     onInitialOpenCreateHandled?.();
   }, [initialOpenCreate, onInitialOpenCreateHandled]);
-
-  // Form State for New Piggy Bank
-  const [newName, setNewName] = useState('');
-  const [newTargetStr, setNewTargetStr] = useState('');
-  const [newTargetDate, setNewTargetDate] = useState('');
-  const [newIcon, setNewIcon] = useState('🎯');
 
   // Mascot celebratory state
   const [celebratingPiggyId, setCelebratingPiggyId] = useState<string | null>(null);
@@ -99,116 +80,10 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
     return { monthsRemaining: months, monthlyRequiredCents };
   };
 
-  // Handle Deposit / Withdraw
-  const handleDepositWithdraw = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activePiggy) return;
-    // Ignore double submits while the previous write is still running.
-    if (submittingRef.current) return;
-    setMovementError(null);
-
-    const cents = parseCurrencyToCents(amountInputStr, { locale: language, currency });
-    if (cents <= 0) return;
-
-    const accId = selectedAccountId || (await ensureAccount(db, 'pix', accountDefaults(t, currency))).id;
-
-    const piggyId = activePiggy.id;
-    const isDeposit = actionType === 'deposit';
-
-    submittingRef.current = true;
-    setIsSubmitting(true);
-    try {
-      await db.transaction('rw', [db.piggy_banks, db.accounts, db.transactions], async () => {
-        // Re-read inside the transaction so stale React state can never create money.
-        const piggy = await db.piggy_banks.get(piggyId);
-        const acc = await db.accounts.get(accId);
-        if (!piggy || !acc) throw new Error('Piggy bank or account not found');
-        if (!isDeposit && cents > piggy.savedCents) {
-          throw new InsufficientPiggyFundsError();
-        }
-
-        const nowIso = new Date().toISOString();
-        await db.piggy_banks.update(piggyId, {
-          savedCents: isDeposit ? piggy.savedCents + cents : piggy.savedCents - cents,
-          updatedAt: nowIso,
-        });
-
-        await db.accounts.update(accId, {
-          currentBalanceCents: acc.currentBalanceCents + (isDeposit ? -cents : cents),
-          updatedAt: nowIso,
-        });
-
-        // Movement between own money: a transfer, never income/expense.
-        await db.transactions.add({
-          id: crypto.randomUUID(),
-          accountId: accId,
-          date: today,
-          amountCents: cents,
-          type: 'transfer',
-          categoryId: null,
-          payee: piggy.name,
-          piggyBankId: piggyId,
-          transferDirection: isDeposit ? 'out' : 'in',
-          // Persisted ledger note, written once in the active language (not re-translated at render time).
-          notes: isDeposit
-            ? t('piggy_banks.deposit_note', { name: piggy.name })
-            : t('piggy_banks.withdraw_note', { name: piggy.name }),
-          status: 'cleared',
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        });
-      });
-    } catch (err) {
-      if (err instanceof InsufficientPiggyFundsError) {
-        setMovementError(
-          t('piggy_banks.err_exceeds', {
-            amount: formatCurrency(activePiggy.savedCents, currency, language),
-          })
-        );
-      } else {
-        console.error(err);
-        setMovementError(t('piggy_banks.err_generic'));
-      }
-      return;
-    } finally {
-      submittingRef.current = false;
-      setIsSubmitting(false);
-    }
-
-    // If deposit, trigger Keroo coin swallowing celebration!
-    if (isDeposit) {
-      setCelebratingPiggyId(piggyId);
-      setTimeout(() => setCelebratingPiggyId(null), 3500);
-    }
-
-    setAmountInputStr('');
-    setIsDepositWithdrawOpen(false);
-  };
-
-  // Handle Create Cofrinho
-  const handleCreatePiggy = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const targetCents = parseCurrencyToCents(newTargetStr, { locale: language, currency });
-    if (targetCents <= 0 || !newName.trim()) return;
-
-    const newPb: PiggyBank = {
-      id: crypto.randomUUID(),
-      name: newName.trim(),
-      targetCents,
-      savedCents: 0,
-      targetDate: newTargetDate || undefined,
-      color: '#10b981',
-      icon: newIcon,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    await db.piggy_banks.add(newPb);
-
-    setNewName('');
-    setNewTargetStr('');
-    setNewTargetDate('');
-    setIsCreateOpen(false);
+  // Keroo swallows a coin over the goal that just received money.
+  const celebrate = (goalId: string) => {
+    setCelebratingPiggyId(goalId);
+    setTimeout(() => setCelebratingPiggyId(null), 3500);
   };
 
   return (
@@ -236,7 +111,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
       </div>
 
       {/* Summary KPI Banner */}
-      <Card className="">
+      <Card>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-xs text-text-secondary block font-medium">{t('piggy_banks.total_saved')}</span>
@@ -261,8 +136,6 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                 : t('piggy_banks.set_goals')}
             </span>
           </div>
-
-          
         </div>
       </Card>
 
@@ -328,11 +201,11 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1">
-<Badge variant={isCompleted ? 'success' : 'coin'} size="sm">
-                      {isCompleted ? t('piggy_banks.completed') : `${Math.round(percentage)}%`}
-                    </Badge>
-<EditButton name={pb.name} onClick={() => setManaged(pb)} />
-</div>
+                      <Badge variant={isCompleted ? 'success' : 'coin'} size="sm">
+                        {isCompleted ? t('piggy_banks.completed') : `${Math.round(percentage)}%`}
+                      </Badge>
+                      <EditButton name={pb.name} onClick={() => setManaged(pb)} />
+                    </div>
                   </div>
 
                   {/* Balances */}
@@ -375,12 +248,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                     size="sm"
                     variant="outline"
                     className="flex-1"
-                    onClick={() => {
-                      setActivePiggy(pb);
-                      setActionType('withdraw');
-                      setMovementError(null);
-                      setIsDepositWithdrawOpen(true);
-                    }}
+                    onClick={() => setMovement({ goal: pb, action: 'withdraw' })}
                     leadingIcon={<ArrowDownLeft className="w-3.5 h-3.5 text-danger" />}
                   >
                     {t('piggy_banks.withdraw')}
@@ -389,12 +257,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                     size="sm"
                     variant="primary"
                     className="flex-1"
-                    onClick={() => {
-                      setActivePiggy(pb);
-                      setActionType('deposit');
-                      setMovementError(null);
-                      setIsDepositWithdrawOpen(true);
-                    }}
+                    onClick={() => setMovement({ goal: pb, action: 'deposit' })}
                     leadingIcon={<ArrowUpRight className="w-3.5 h-3.5" />}
                   >
                     {t('piggy_banks.deposit')}
@@ -406,129 +269,15 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
         </div>
       )}
 
-      {/* Modal 1: Deposit / Withdraw */}
-      <Modal
-        isOpen={isDepositWithdrawOpen}
-        onClose={() => setIsDepositWithdrawOpen(false)}
-        title={
-          actionType === 'deposit'
-            ? t('piggy_banks.deposit_title', { name: activePiggy?.name ?? '' })
-            : t('piggy_banks.withdraw_title', { name: activePiggy?.name ?? '' })
-        }
-        subtitle={
-          actionType === 'deposit'
-            ? t('piggy_banks.deposit_subtitle')
-            : t('piggy_banks.withdraw_subtitle')
-        }
-        maxWidth="md"
-      >
-        <form onSubmit={handleDepositWithdraw} className="space-y-4">
-          <Input
-            label={
-              actionType === 'deposit'
-                ? t('piggy_banks.deposit_amount_label')
-                : t('piggy_banks.withdraw_amount_label')
-            }
-            placeholder={t('common.amount_placeholder')}
-            inputMode="decimal"
-            value={amountInputStr}
-            onChange={(e) => {
-              setAmountInputStr(e.target.value);
-              setMovementError(null);
-            }}
-            required
-          />
-
-          {movementError && (
-            <p role="alert" data-testid="piggy-movement-error" className="text-xs font-medium text-danger">
-              {movementError}
-            </p>
-          )}
-
-          <SelectField
-            label={actionType === 'deposit'
-                ? t('piggy_banks.take_from_account')
-                : t('piggy_banks.put_in_account')}
-            value={selectedAccountId}
-            onChange={(e) => setSelectedAccountId(e.target.value)}
-          >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({formatCurrency(a.currentBalanceCents, a.currency || currency, language)})
-              </option>
-            ))}
-          </SelectField>
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsDepositWithdrawOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {actionType === 'deposit'
-                ? t('piggy_banks.confirm_deposit')
-                : t('piggy_banks.confirm_withdraw')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal 2: Create Piggy Bank */}
-      <Modal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        title={t('piggy_banks.create_title')}
-        subtitle={t('piggy_banks.create_subtitle')}
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreatePiggy} className="space-y-4">
-          <div className="grid grid-cols-[60px_1fr] gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('piggy_banks.icon_label')}</label>
-              <input
-                type="text"
-                value={newIcon}
-                onChange={(e) => setNewIcon(e.target.value)}
-                className="w-full text-center bg-surface-card border border-border-subtle rounded-xl py-2 text-lg outline-none focus:border-brand"
-              />
-            </div>
-
-            <Input
-              label={t('piggy_banks.name_label')}
-              placeholder={t('piggy_banks.name_placeholder')}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label={t('piggy_banks.target_label')}
-              placeholder={t('piggy_banks.target_placeholder')}
-              value={newTargetStr}
-              inputMode="decimal"
-              onChange={(e) => setNewTargetStr(e.target.value)}
-              required
-            />
-
-            <Input
-              type="date"
-              label={t('piggy_banks.deadline_label')}
-              value={newTargetDate}
-              onChange={(e) => setNewTargetDate(e.target.value)}
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsCreateOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('piggy_banks.create_button')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <MovementDialog
+        currency={currency}
+        accounts={accounts}
+        goal={movement?.goal ?? null}
+        action={movement?.action ?? 'deposit'}
+        onClose={() => setMovement(null)}
+        onDeposited={celebrate}
+      />
+      <GoalDialog currency={currency} isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
 
       {managed && (
         <EditDialog

@@ -14,13 +14,11 @@ import {
   snoozeBillReminder,
 } from '../core/subscriptions';
 import { formatCurrency, parseCurrencyToCents } from '../core/currency';
-import { addDaysISO, getLocalTodayISO, formatDateForLocale, splitISODate } from '../core/dates';
-import { BILL_CADENCES, BILL_STATUS_VARIANT, getCurrencySymbol } from '../core/accountForms';
+import { addDaysISO, getLocalTodayISO, formatDateForLocale } from '../core/dates';
+import { BILL_CADENCES, BILL_STATUS_VARIANT } from '../core/accountForms';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
-import { Input } from '../components/common/Input';
-import { Modal } from '../components/common/Modal';
 import {
   CalendarClock,
   Plus,
@@ -29,10 +27,10 @@ import {
   Calendar,
   Trash2,
 } from 'lucide-react';
-import { ensureAccount, payBill } from '../db/records';
+import { payBill } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
-import { SelectField } from '../components/common/SelectField';
 import { EditButton } from '../components/common/EditButton';
+import { BillDialog } from '../components/bills/BillDialog';
 
 export interface SubscriptionsViewProps {
   currency?: SupportedCurrency;
@@ -49,23 +47,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
 
   // Modal State
   const [isAddBillOpen, setIsAddBillOpen] = useState(false);
-  const [billName, setBillName] = useState('');
-  const [amountStr, setAmountStr] = useState('');
-  const [cadence, setCadence] = useState<SubscriptionCadence>('monthly');
-  const [startDate, setStartDate] = useState(today);
-  const [categoryId, setCategoryId] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
   const [managed, setManaged] = useState<RecurringBill | null>(null);
   const [confirmDeleteBillId, setConfirmDeleteBillId] = useState<string | null>(null);
 
   // In-flight Pay/Snooze guard + inline action error
   const [busyBillId, setBusyBillId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  // Anchor day is always derived from the start date (no independent field to drift)
-  const derivedAnchorDay = splitISODate(startDate)?.day ?? null;
-  const currencySymbol = getCurrencySymbol(currency, language);
 
   // Annual Commitment
   const annualSummary = useMemo(() => {
@@ -142,54 +129,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
     }
   };
 
-  // Create Recurring Bill
-  const handleCreateBill = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const amountCents = parseCurrencyToCents(amountStr, { locale: language, currency });
-    if (amountCents <= 0 || !billName.trim()) return;
-    if (derivedAnchorDay === null) {
-      setFormError(t('subscriptions.err_invalid_start'));
-      return;
-    }
-
-    const accId = accountId || (await ensureAccount(db, 'pix', accountDefaults(t, currency))).id;
-    const catId = categoryId || (categories[0]?.id ?? '');
-    // Month-based and day-based cadences both anchor on the start date's day
-    const anchorDay = derivedAnchorDay;
-
-    const newBill: RecurringBill = {
-      id: crypto.randomUUID(),
-      name: billName.trim(),
-      amountCents,
-      currency,
-      cadence,
-      anchorDay,
-      startDate,
-      nextDueDate: startDate,
-      paymentStatus: 'UPCOMING_SAFE',
-      categoryId: catId,
-      paymentAccountId: accId,
-      isActive: true,
-      autoRenew: true,
-      reminderDaysBefore: 3,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    try {
-      await db.recurring_bills.add(newBill);
-    } catch (err: any) {
-      setFormError(err?.message || t('subscriptions.err_save'));
-      return;
-    }
-    setFormError(null);
-
-    // Reset Form
-    setBillName('');
-    setAmountStr('');
-    setIsAddBillOpen(false);
-  };
-
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -207,11 +146,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
         <Button
           variant="primary"
           size="sm"
-          onClick={() => {
-            setAccountId(accounts[0]?.id || '');
-            setCategoryId(categories[0]?.id || '');
-            setIsAddBillOpen(true);
-          }}
+          onClick={() => setIsAddBillOpen(true)}
           leadingIcon={<Plus className="w-4 h-4" />}
         >
           {t('subscriptions.new_subscription')}
@@ -219,7 +154,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
       </div>
 
       {/* Annual Commitment Summary Banner */}
-      <Card className="">
+      <Card>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <span className="text-xs text-text-secondary block font-medium">
@@ -244,8 +179,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
               {t('subscriptions.budget_weight')}
             </span>
           </div>
-
-          
         </div>
       </Card>
 
@@ -294,7 +227,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                         <h4 className="text-sm font-semibold text-text-primary truncate">
                           {bill.name}
                         </h4>
-<EditButton name={bill.name} onClick={() => setManaged(findOriginalBill(bill.id) ?? null)} />
+                        <EditButton name={bill.name} onClick={() => setManaged(findOriginalBill(bill.id) ?? null)} />
                         <Badge variant={BILL_STATUS_VARIANT[bill.currentStatus]} size="sm">
                           {t(`subscriptions.status.${bill.currentStatus.toLowerCase()}`)}
                         </Badge>
@@ -369,102 +302,13 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
         )}
       </Card>
 
-      {/* Modal: Add Recurring Bill */}
-      <Modal
+      <BillDialog
+        currency={currency}
+        accounts={accounts}
+        categories={categories}
         isOpen={isAddBillOpen}
         onClose={() => setIsAddBillOpen(false)}
-        title={t('subscriptions.new_subscription')}
-        subtitle={t('subscriptions.modal_subtitle')}
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreateBill} className="space-y-4">
-          <Input
-            label={t('subscriptions.name_label')}
-            placeholder={t('subscriptions.name_placeholder')}
-            value={billName}
-            onChange={(e) => setBillName(e.target.value)}
-            required
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label={t('common.amount_with_symbol', { symbol: currencySymbol })}
-              placeholder={t('common.amount_placeholder')}
-              inputMode="decimal"
-              value={amountStr}
-              onChange={(e) => setAmountStr(e.target.value)}
-              required
-            />
-            <SelectField
-              label={t('subscriptions.cadence_label')}
-              value={cadence}
-              onChange={(e) => setCadence(e.target.value as SubscriptionCadence)}
-            >
-              {BILL_CADENCES.map((c) => (
-                <option key={c} value={c}>
-                  {t(`subscriptions.cadence.${c}`)}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              type="date"
-              label={t('subscriptions.start_date_label')}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              helperText={
-                derivedAnchorDay !== null
-                  ? t('subscriptions.anchor_helper', { day: derivedAnchorDay })
-                  : undefined
-              }
-              required
-            />
-          </div>
-
-          {formError && (
-            <p className="text-xs text-danger font-medium" role="alert">
-              {formError}
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <SelectField
-              label={t('subscriptions.pay_account_label')}
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-            >
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </SelectField>
-
-            <SelectField
-              label={t('common.category')}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsAddBillOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('subscriptions.save_button')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      />
 
       {managed && (
         <EditDialog

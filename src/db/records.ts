@@ -9,6 +9,7 @@ import type { KerooDatabase } from './index';
 import type {
   Account,
   Cents,
+  InstallmentPlan,
   ISODate,
   PaymentMethod,
   RecurringBill,
@@ -151,6 +152,36 @@ export async function addExpense(
   });
 }
 
+/** Saves an installment plan with its first ledger row, and takes the whole plan off the card. */
+export async function addInstallmentPurchase(
+  db: KerooDatabase,
+  plan: InstallmentPlan,
+  note: string
+): Promise<void> {
+  await db.transaction('rw', [db.installment_plans, db.accounts, db.transactions], async () => {
+    if (!(await db.accounts.get(plan.accountId))) throw new LedgerError('ACCOUNT_NOT_FOUND');
+    const nowIso = new Date().toISOString();
+    await db.installment_plans.add(plan);
+    await db.transactions.add({
+      id: crypto.randomUUID(),
+      accountId: plan.accountId,
+      date: plan.purchaseDate,
+      amountCents: plan.installments[0].amountCents,
+      type: 'cc_installment',
+      categoryId: null,
+      payee: plan.description,
+      notes: note,
+      status: 'cleared',
+      installmentPlanId: plan.id,
+      installmentIndex: 1,
+      totalInstallments: plan.totalInstallments,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    await shift(db, plan.accountId, -plan.totalAmountCents);
+  });
+}
+
 async function removePlan(db: KerooDatabase, planId: string): Promise<void> {
   const plan = await db.installment_plans.get(planId);
   if (plan) await shift(db, plan.accountId, plan.totalAmountCents);
@@ -251,6 +282,48 @@ async function undoBillPayment(db: KerooDatabase, row: Transaction): Promise<voi
   await shiftEnvelope(db, row.envelopeId, -row.amountCents);
   await shift(db, row.accountId, row.amountCents);
   await db.transactions.delete(row.id);
+}
+
+/** Moves money between an account and a savings goal: a transfer, never income or expense. */
+export async function moveGoalMoney(
+  db: KerooDatabase,
+  goalId: string,
+  move: {
+    accountId: string;
+    amountCents: Cents;
+    deposit: boolean;
+    date: ISODate;
+    note: (goalName: string) => string;
+  }
+): Promise<void> {
+  await db.transaction('rw', [db.piggy_banks, db.accounts, db.transactions], async () => {
+    // Read inside the transaction, so an outdated screen can never create money.
+    const goal = await db.piggy_banks.get(goalId);
+    const account = await db.accounts.get(move.accountId);
+    if (!goal || !account) throw new Error('Savings goal or account not found');
+    const deltaCents = move.deposit ? move.amountCents : -move.amountCents;
+    const savedCents = goal.savedCents + deltaCents;
+    if (savedCents < 0) throw new LedgerError('GOAL_WOULD_GO_NEGATIVE');
+
+    const nowIso = new Date().toISOString();
+    await db.piggy_banks.update(goalId, { savedCents, updatedAt: nowIso });
+    await shift(db, account.id, -deltaCents);
+    await db.transactions.add({
+      id: crypto.randomUUID(),
+      accountId: account.id,
+      date: move.date,
+      amountCents: move.amountCents,
+      type: 'transfer',
+      categoryId: null,
+      payee: goal.name,
+      piggyBankId: goalId,
+      transferDirection: move.deposit ? 'out' : 'in',
+      notes: move.note(goal.name),
+      status: 'cleared',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  });
 }
 
 async function undoGoalMovement(db: KerooDatabase, row: Transaction): Promise<void> {
