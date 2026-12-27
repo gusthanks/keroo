@@ -144,10 +144,10 @@ Financial figures, currency amounts, percentages, installment indices (`3/10`), 
 ### 3.4 Typographic Scale
 | Level | Tailwind Classes | Size / Weight | Usage |
 |---|---|---|---|
-| **Display / KPI** | `text-3xl font-semibold tracking-tight tabular-nums` | 30px / 600 | Top dashboard net worth, account balance summary |
+| **Display / KPI** | `text-3xl font-semibold tracking-tight tabular-nums` | 30px / 600 | What is left this month on Home |
 | **Section / H2** | `text-xl font-medium tracking-tight` | 20px / 500 | Screen titles, card group headers |
 | **Card Title / H3** | `text-base font-medium text-primary` | 16px / 500 | Account name, subscription title, modal headings |
-| **Body / Ledger** | `text-sm font-normal text-secondary leading-relaxed` | 14px / 400 | Transaction descriptions, notes, speech bubble copy |
+| **Body / Ledger** | `text-sm font-normal text-secondary leading-relaxed` | 14px / 400 | Transaction descriptions, notes |
 | **Meta / Badges** | `text-xs font-medium text-muted uppercase tracking-wider tabular-nums` | 12px / 500 | Due dates, cadence pills, installment counters |
 
 ---
@@ -180,10 +180,9 @@ Interactive buttons and cards feature a spring-like micro-scale depression on ac
 ### 5.1 Desktop Viewport (`≥ 1024px`)
 - **Fixed Left Sidebar**:
   - Width: `260px` (or collapsed to `72px` icon view).
-  - Contains the Keroo logo, an Add Transaction button, the main navigation links (Dashboard, Accounts, Cards & Installments, Subscriptions & Bills, Piggy Banks, Split & IOUs, Settings), and Language/Theme toggles at the bottom.
+  - Contains the Keroo logo, an Add Transaction button, the main navigation links (the same screens as on the phone), and Language/Theme toggles at the bottom.
 - **Main Viewport Area**:
   - Container: `max-w-6xl mx-auto px-4 py-6 sm:px-6 lg:px-8` (with extra bottom padding on mobile to clear the bottom bar).
-  - Layout Grid: 3-column summary cards, 2-column core dashboard (Left: Keroo mascot speech bubble & upcoming bills; Right: Account balances & quick actions).
 
 ### 5.2 Mobile Viewport (`< 768px`)
 - **Desktop Sidebar**: Hidden (`hidden md:flex`).
@@ -196,11 +195,11 @@ Interactive buttons and cards feature a spring-like micro-scale depression on ac
   - Height: `64px + env(safe-area-inset-bottom)`.
   - Safe Area Padding: `padding-bottom: max(0.75rem, env(safe-area-inset-bottom))` ensuring clearance from the iPhone Home Indicator bar.
   - 5 Primary Navigation Tabs (minimum 48px touch targets). Keroo switches views by ID (`ViewId`) rather than URL routes; labels below are en-US with the pt-BR UI label in parentheses:
-    1. **Dashboard** (pt-BR: Painel), view `dashboard`.
-    2. **Accounts** (pt-BR: Contas), view `accounts`.
-    3. **+** Floating quick-add button that opens the new-transaction modal.
-    4. **Subscriptions & Bills** (pt-BR: Assinaturas & Boletos), view `subscriptions`.
-    5. **More** (pt-BR: Mais): opens a sheet with Cards & Installments, Piggy Banks, Split & IOUs, and Settings.
+    1. **Home** (pt-BR: Início), view `dashboard`.
+    2. **Expenses** (pt-BR: Gastos), view `expenses`.
+    3. **+** opens the keypad sheet to add an expense.
+    4. **Due** (pt-BR: A vencer), view `subscriptions`.
+    5. **More** (pt-BR: Mais): opens a sheet with Accounts, Cards & Installments, Piggy Banks, Split & IOUs, and Settings.
 
 ---
 

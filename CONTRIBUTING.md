@@ -65,11 +65,11 @@ These rules protect users' data and the things that make Keroo what it is. A cha
 - [ ] **Integer cents only.** Every monetary amount is stored and computed as an integer number of cents (`R$ 10,50` is `1050`). Never use floating-point numbers for money. When you divide, round explicitly (`Math.round`) or use integer floor plus an allocated remainder. The database also rejects non-integer cents in monetary fields (`src/db/validation.ts`).
 - [ ] **Remainder on the first installment.** For card purchases split into `N` installments (1x to 24x) of `A` cents, the remainder goes to installment 1 only: `I1 = floor(A / N) + (A mod N)` and `Ik = floor(A / N)` for `k >= 2`. The installments must always sum to exactly `A`.
 - [ ] **Both languages, every time.** Every new UI string needs a key in `src/i18n/en-US.json` (the authoring source) **and** in `src/i18n/pt-BR.json`, with the same `{placeholders}`. Tests check key parity, non-empty values, matching placeholders, and that views contain no hard-coded user-facing text, so use `t()` rather than literals.
-- [ ] **The mascot stays deterministic.** `evaluateKerooMood` and the insight heuristics are pure, synchronous functions with no network calls, no AI and no cloud dependency, and the mood evaluation stays well under its 2 ms budget (checked in `src/tests/kerooMood.test.ts`).
+- [ ] **The mascot stays deterministic.** `evaluateKerooMood` is a pure, synchronous function with no network calls, no AI and no cloud dependency, and the mood evaluation stays well under its 2 ms budget (checked in `src/tests/kerooMood.test.ts`).
 - [ ] **Core engines stay UI-free.** Code in `src/core/` does not import React or touch the DOM. Views call the engines; they do not do money math themselves.
 - [ ] **Dates use the local calendar.** For "today" use `getLocalTodayISO()` from `src/core/dates.ts`, never `new Date().toISOString()`, which is UTC and can be off by a day.
 - [ ] **Nothing outside the repository.** Do not commit absolute local paths, personal data, or files from outside the checkout. Keroo starts from an empty database (or the optional demo data); it never imports anyone's private spreadsheets.
-- [ ] **No network calls in the app.** Keroo has no server. Please do not add analytics, telemetry or remote APIs.
+- [ ] **No new network calls.** The only one is the optional, encrypted sync (`/api/sync`), off until the user turns it on. Please do not add analytics, telemetry or remote APIs.
 
 ## Commit messages
 
@@ -100,8 +100,7 @@ ci: add GitHub Actions workflow and Dependabot
 3. Add or update tests for the behavior you changed.
 4. Run the [three gates](#the-three-gates-before-a-pull-request).
 5. Update the docs if behavior changed: `README.md`, the files under `docs/`, and a line under **[Unreleased]** in [CHANGELOG.md](CHANGELOG.md) for anything users will notice.
-6. If your work completes an item in [docs/ROADMAP.md](docs/ROADMAP.md), tick it there, but only after the gates pass.
-7. Open the PR and fill in the template. Link the issue it closes, if any.
+6. Open the PR and fill in the template. Link the issue it closes, if any.
 
 ## Adding a language
 
@@ -119,21 +118,20 @@ Keroo ships `en-US` (the default, with browser-language detection) and `pt-BR`. 
 
 **4. The language pickers.** Each of these assumes exactly two languages today.
 
-- `src/views/SettingsView.tsx`: the language buttons (add a third, plus new `settings.lang_*_name` keys in both dictionaries), and the guard that applies the language stored in a restored backup, which only accepts `pt-BR` and `en-US`.
+- `src/views/SettingsView.tsx`: the language buttons (add a third, plus new `settings.lang_*_name` keys in both dictionaries).
+- `src/components/settings/BackupCard.tsx`: the guard that applies the language stored in a restored backup, which only accepts `pt-BR` and `en-US`.
 - `src/components/onboarding/OnboardingWizard.tsx`: the language buttons, and the currency order that depends on `language === 'pt-BR'`.
 - `src/components/layout/Sidebar.tsx` and the `onToggleLanguage` handler in `src/App.tsx` (used by the command palette): both flip between two values and need a cycle or a picker for three.
 
 **5. The parity test.** In `src/tests/i18n.test.ts`, the parity block compares only `pt-BR` and `en-US`. Import the new dictionary and add the same assertions (no missing keys either way, non-empty strings, identical placeholders), plus a case for `resolveInitialLocale`.
 
-**6. The engines that return Pt/En string pairs.** This is the part that currently limits a third language. These modules keep both languages' text in code instead of in the dictionaries, and their consumers pick one with a two-way check.
+**6. The places that keep both languages in code.** They pick one with a two-way check, so any locale other than `pt-BR` gets English there until they are changed.
 
-- `src/core/kerooMood.ts`: `reasonPt` / `reasonEn` on each mood evaluation, and `promptTextPt` / `promptTextEn` on bill check-in prompts. `SpeechBubble.tsx` chooses between them with `locale === 'en-US'`.
-- `src/core/kerooInsights.ts`: `titlePt` / `titleEn` and `messagePt` / `messageEn` on every insight, with amounts formatted for `pt-BR` and `en-US`. `DashboardView.tsx` chooses with `language === 'pt-BR'`.
-- `src/core/accountForms.ts`: `CADENCE_LABELS` and `BILL_STATUS_LABELS` (`labelPt` / `labelEn`), read through `getCadenceLabel`.
+- `src/core/kerooMood.ts`: `reasonPt` / `reasonEn` on each mood evaluation.
+- `src/db/seed.ts` and `src/db/demoData.ts`: the default category names and the demo data.
+- `defaultCurrencyFor` in `src/core/currency.ts`: `pt-BR` gives `BRL`, anything else gives `USD`.
 
-Two related spots use the same two-way pattern: the default category names and demo data in `src/db/seed.ts` (`group` / `groupEn`, `categories` / `categoriesEn`, `isEn`), and `defaultCurrencyFor` in `src/core/currency.ts` (`pt-BR` gives `BRL`, anything else gives `USD`).
-
-Until these are refactored, any locale other than `pt-BR` falls into the English branch in all of them. A new language would show English in mood reasons, bill prompts, insights, cadence and status labels and default category names, while the rest of the UI is translated. The cleanest fix is the one already used for ledger notes and import warnings: have the engine return a dictionary key (or a code) plus parameters, and let the view render it with `t()`. If you want to take this on, please open an issue first so we can agree on the design.
+The cleanest fix is the one used elsewhere: return a dictionary key plus parameters, and let the screen render it with `t()`. If you want to take this on, please open an issue first so we can agree on the design.
 
 ## Database migrations
 

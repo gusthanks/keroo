@@ -13,7 +13,7 @@ Keroo is pre-1.0. Security fixes go into the latest release only, so please upda
 
 ## Threat model
 
-Keroo has no server, no accounts and no cloud sync. Everything you enter lives in your browser's IndexedDB, in the browser profile on your own device. The app's code makes no API calls and sends no analytics or telemetry. The only network traffic is your browser loading Keroo's own static files from whichever host serves them (and the service worker refreshing its offline copy of those files). The mascot is fully deterministic; there are no AI or cloud services involved.
+Keroo has no accounts. Everything you enter lives in your browser's IndexedDB, in the browser profile on your own device, and the app sends no analytics or telemetry. Unless you turn on sync (below), the only network traffic is your browser loading Keroo's own static files from whichever host serves them (and the service worker refreshing its offline copy of those files). The mascot is fully deterministic; there are no AI or cloud services involved.
 
 That removes a whole class of risks (server breaches, leaked accounts, third-party data sharing), and leaves these:
 
@@ -22,6 +22,8 @@ That removes a whole class of risks (server breaches, leaked accounts, third-par
 **Losing your data.** This is the most likely real-world problem. Clearing site data, switching browsers or devices, a corrupted profile, or a browser evicting storage for a site you rarely open can erase everything, and there is no server copy to recover from. Keroo asks the browser for persistent storage after onboarding (best effort; browsers may decline), but the real protection is a backup: use **Settings > Backup & Restore** to export a JSON file regularly, and keep it somewhere safe. Installing Keroo as a PWA also makes eviction less likely in some browsers.
 
 **Backup files are not encrypted.** An exported backup is plain JSON containing every account, transaction and balance. Store it as carefully as you would a bank statement, and never attach one to a public issue.
+
+**Optional sync.** Off by default. When you turn it on, the whole database is encrypted in the browser (AES-GCM-256) with a key derived from a 25-character sync key, and one opaque file goes to the deployment's `/api/sync`. The server only sees a token derived from the key. The sync key is stored in the browser's `localStorage`, so anyone who can open Keroo on the device can read it. Keep it like a password.
 
 **If you host it yourself.** Serve Keroo over HTTPS (service workers and persistent storage need a secure context; `localhost` is exempt), and give it its own origin, because every app on the same origin can read the same IndexedDB. Whoever controls the host controls the code your browser runs, so treat the host as trusted.
 

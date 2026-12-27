@@ -10,7 +10,7 @@ This document provides the authoritative Dexie.js / IndexedDB schema definitions
 - **Engine**: IndexedDB (accessed via **Dexie.js v4**)
 - **Version**: `1`
 - **Total Tables**: 14 IndexedDB tables (12 domain entity tables + 2 singleton configuration tables).
-- **Storage Paradigm**: 100% Local-first, client-side only. Zero remote database synchronization, zero telemetry, and zero cloud backups.
+- **Storage**: on the device only, with no telemetry. The optional sync uploads an encrypted copy of the whole database (see `docs/ARCHITECTURE.md` section 5).
 - **Data Invariant**: Every currency value is stored strictly as an integer representing cents ($C \in \mathbb{Z}$). Floating-point values are strictly prohibited.
 
 ---
@@ -253,12 +253,6 @@ export interface AutoRule {
   isActive: boolean;
 }
 
-// Older short names, kept as aliases:
-export type RuleField = AutoRuleConditionField;
-export type RuleOperator = AutoRuleOperator;
-export type RuleCondition = AutoRuleCondition;
-export type RuleAction = AutoRuleAction;
-
 // ==========================================
 // 6. Credit Card Installment Plan Entity (1x-24x)
 // ==========================================
@@ -408,8 +402,6 @@ export interface KerooPetState {
   lastEvaluatedTimestamp: number;
 }
 
-export type KerooState = KerooPetState; // Alias
-
 // ==========================================
 // 11. User Preferences & Global Settings (Singleton)
 // ==========================================
@@ -463,7 +455,6 @@ export interface UserSettings {
      $$\text{share}_{\text{payer}} = \lfloor A / 2 \rfloor + (A \pmod 2) = \lceil A / 2 \rceil$$
      $$\text{share}_{\text{counterpart}} = \lfloor A / 2 \rfloor$$
      $$\text{share}_{\text{payer}} + \text{share}_{\text{counterpart}} \equiv A$$
-   - For general equal splits across $P$ parties, remainder cents $R = A \pmod P$ are distributed 1 cent each starting at the paying party, ensuring exact integer conservation with zero floating-point cents.
 
 ---
 
@@ -516,7 +507,7 @@ export const CLEAN_SLATE_SEED_CATEGORIES: SeedCategoryGroup[] = [
 
 ## 6. One-Click Rich Demo Dataset
 
-When the user selects **"Load Demo Data"** (pt-BR UI label: "Carregar Dados de Demonstração") in onboarding, in Settings, or from the command palette, `seedDemoData()` in `src/db/seed.ts` rebuilds the clean-slate categories and then seeds the deterministic dataset below in a single atomic transaction.
+When the user selects **"Load Demo Data"** (pt-BR UI label: "Carregar Dados de Demonstração") in onboarding, in Settings, or from the command palette, `seedDemoData()` in `src/db/demoData.ts` rebuilds the clean-slate categories and then seeds the deterministic dataset below in a single atomic transaction.
 
 Record IDs, amounts, and dates are identical in both languages; only display names, payees, and notes follow the selected language. Amounts are stored as integer cents and do not change with the currency: each is listed as its cents value followed by the formatted amount, which the app renders in the user's chosen currency (USD, BRL, or EUR).
 

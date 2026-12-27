@@ -75,7 +75,7 @@
 
 - name: "area:mascot"
   color: "86e63c"
-  description: "Keroo the frog: moods, poses, insights and speech bubble"
+  description: "Keroo the frog: moods, poses, roaming companion"
 
 - name: "area:pwa"
   color: "5ebeff"

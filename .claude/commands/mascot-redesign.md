@@ -4,7 +4,7 @@ description: Preserve the illustrated Keroo mascot and validate raster art/icon 
 
 # /mascot-redesign - Illustrated Keroo
 
-Read `CLAUDE.md` section 6, `docs/DESIGN_SYSTEM.md` section 6 and
+Read the Mascot section of `CLAUDE.md`, `docs/DESIGN_SYSTEM.md` section 6 and
 `assets/mascot/README.md` before changing the mascot. The raster animation
 replaced an earlier SVG recreation that lost the illustration's character.
 

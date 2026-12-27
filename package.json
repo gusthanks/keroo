@@ -2,7 +2,7 @@
   "name": "keroo",
   "private": true,
   "version": "0.2.0",
-  "description": "Local-first personal finance PWA with envelope budgeting, Brazilian card installments, split ledger and a deterministic frog mascot.",
+  "description": "Local-first personal finance PWA: what is left this month, bills coming due, Brazilian card installments and a frog mascot.",
   "license": "MIT",
   "author": "Gustavo Costa (gusthx)",
   "repository": {
@@ -17,7 +17,6 @@
     "personal-finance",
     "pwa",
     "local-first",
-    "envelope-budgeting",
     "installments",
     "brazil",
     "react",

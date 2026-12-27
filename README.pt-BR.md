@@ -15,13 +15,13 @@
 
 </div>
 
-<p align="center">
-  <img src="docs/demo-pt-BR.gif" width="390" alt="Tour animado do Keroo no celular com dados de demonstração: o painel com o sapo e um lembrete de conta, indicadores, radar de contas e insights; uma despesa de café sendo adicionada; cartões e parcelas; assinaturas e boletos; e por fim a conta marcada como paga, com o sapo passando para Próspero">
-</p>
+Use agora em **[keroo-money.vercel.app](https://keroo-money.vercel.app)** ou [rode no seu computador](#começando). Ele começa vazio, e seus dados ficam no seu navegador.
 
 ## Por que o Keroo
 
-O Keroo é um app de finanças pessoais que roda inteiro no seu navegador. Não tem servidor, não tem conta, não tem cadastro: seus números ficam guardados no seu próprio aparelho e não saem de lá.
+O Keroo é um app de finanças pessoais que roda inteiro no seu navegador. Não tem conta nem cadastro: seus números ficam guardados no seu próprio aparelho e só saem de lá se você ligar a sincronização, que é opcional e criptografada.
+
+Ele não quer substituir o seu banco. Você não precisa atualizar saldo de conta: anota o que gastou e o que vai vencer, e o Keroo responde quanto resta no mês.
 
 Ele foi pensado para o jeito como a gente lida com dinheiro no Brasil: compra parcelada no cartão, Pix para dividir a conta com os amigos e aquela fila de contas e boletos para não esquecer. Mesmo assim, serve para qualquer pessoa: o app fala português e inglês e trabalha com real, dólar ou euro.
 
@@ -29,51 +29,42 @@ O Keroo, o sapo, fica de olho nas suas contas e nos seus gastos e reage a eles. 
 
 **Idioma:** o Keroo abre em português quando o navegador está em português e em inglês em qualquer outro caso. Dá para trocar no primeiro passo do onboarding ou, a qualquer momento, em **Configurações → Idioma da Interface**; a escolha fica salva.
 
-<p align="center">
-  <img src="docs/screenshots/dashboard-mobile-pt-BR.jpg" width="300" alt="Painel do Keroo no celular, com dados de demonstração: o sapo segurando a moeda, um lembrete de conta com os botões Já paguei! e Ajustar valor, e o patrimônio líquido">
-</p>
-
 ## Funcionalidades
 
-**Orçamento**
-- Contas corrente, poupança, dinheiro, investimentos e cartão de crédito, cada uma com seu extrato, além de patrimônio líquido e dinheiro disponível no Painel.
-- Botão de lançamento rápido e paleta de comandos com <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>K</kbd>.
-- Motor de orçamento por envelopes: saldo "a orçar", saldo disponível por categoria e virada de mês que leva o estouro para o mês seguinte ou zera o envelope. Veja em [Status e limitações](#status-e-limitações) o quanto disso as telas já mostram.
+**O mês de relance (Início)**
+- Quanto resta do limite do mês, já descontando o que você gastou e o que ainda vai vencer. Sem limite definido, quanto você gastou.
+- As contas que vencem nos próximos dias, cada uma com o botão **Paguei**.
+- Gastos por categoria, as parcelas já comprometidas nos próximos meses e os últimos lançamentos.
+- Setas para ver o mês anterior ou o próximo.
+
+**Lançar um gasto**
+- O botão **+** abre um teclado: valor, categoria, como você pagou (Pix, débito, dinheiro ou crédito) e, no crédito, em quantas vezes. A conta da forma de pagamento é criada no primeiro uso.
+- A aba **Gastos** lista o mês. Toque em um lançamento para corrigir ou apagar.
 
 **Cartões e parcelas**
-- Compras de 1x a 24x, lançadas na fatura certa a partir do dia de fechamento e do dia de vencimento do cartão.
-- Os centavos que sobram da divisão vão sempre para a primeira parcela, então a soma das parcelas bate exatamente com o valor da compra. Exemplo: R$ 100,01 em 3x vira **R$ 33,35 + R$ 33,33 + R$ 33,33**.
-- Juros mensais opcionais (Tabela Price) e uma linha do tempo de 6 a 24 meses mostrando o peso das parcelas em cada fatura futura.
+- Compras de 1x a 24x. Cada parcela conta só no mês dela, e o crédito à vista conta no dia da compra.
+- Os centavos que sobram da divisão vão sempre para a primeira parcela, então a soma bate exatamente com o valor da compra. Exemplo: R$ 100,01 em 3x vira **R$ 33,35 + R$ 33,33 + R$ 33,33**.
+- Juros mensais opcionais (Tabela Price) e uma linha do tempo de 6 a 24 meses com as próximas faturas.
 
-**Radar de boletos e contas**
+**A vencer**
 - Assinaturas e contas recorrentes, de semanais a anuais, mantendo o dia de vencimento original mesmo em meses mais curtos.
-- Cada conta passa por cinco estados (pago, em dia, vence em breve, vence hoje, atrasado), e o radar avisa de tudo que vence nos próximos 3 dias.
-- O custo anual de todas as suas assinaturas.
-- O Keroo pergunta se você já pagou: **Já paguei!** registra a despesa e atualiza a conta e o envelope da categoria de uma vez, **Lembrar amanhã** adia o aviso e **Ajustar valor** corrige o valor de uma conta variável.
+- Cinco estados (pago, em dia, vence em breve, vence hoje, atrasado) e o custo anual de todas as suas assinaturas.
+- Pagar uma conta registra o gasto e passa a conta para o próximo vencimento de uma vez. Apagar esse gasto desfaz o pagamento.
 
-**Metas**
-- Cofrinhos: metas com valor-alvo e data opcional, depósitos e retiradas, e quanto guardar por mês para chegar lá no prazo.
-
-**Divisão e amigos**
-- Cadastre amigos ou quem divide a casa com você (com chave Pix ou telefone, se quiser) e divida despesas meio a meio. Quando sobra um centavo, quem pagou fica com ele.
-- Tudo com uma pessoa vira um saldo único ("você deve" ou "a receber"), que você quita com um clique.
-
-**Importação e regras**
-- Importe extratos CSV ou OFX escolhendo o arquivo ou colando o texto dele. A leitura acontece no navegador e detecta sozinha o separador, o formato de data e o formato dos números (`1.234,56` ou `1,234.56`).
-- Antes de salvar você vê uma prévia. Lançamentos que já existem na conta são reconhecidos por hash e ignorados, linhas inválidas são contadas, e o resto entra numa única transação que também atualiza o saldo da conta.
-- Um motor de regras de categorização automática sugere a categoria enquanto você digita o favorecido de um lançamento manual.
+**Para quando precisar (Mais)**
+- **Contas:** lançamentos por conta, receitas, transferências e importação de extrato CSV ou OFX. O arquivo é lido no navegador, com prévia, e o que já existe na conta é ignorado.
+- **Cofrinhos:** metas com valor-alvo, data opcional e quanto guardar por mês.
+- **Divisão & Amigos:** divida despesas meio a meio, mantenha um saldo único por pessoa e quite com um toque.
+- **Configurações:** idioma, moeda, tema, backup, sincronização, senha do app, dados de demonstração e recomeço do zero.
 
 **Keroo, o sapo**
-- Cinco humores (próspero, tranquilo, atento, preocupado, dormindo), escolhidos a partir das suas contas, do orçamento e dos gastos. O Keroo é uma ilustração pintada que respira e pisca, e reage ao humor inclinando a cabeça, dando um pulinho ou cochilando (fica parado quando o sistema pede menos movimento).
-- Dicas no Painel, calculadas no seu aparelho: uma categoria que disparou em relação aos últimos três meses, um mês em que parcelas terminam, o total anual das assinaturas e o dinheiro que os amigos te devem.
-- Um mascote que passeia pela tela, opcional. Você dá um nome a ele no onboarding e pode desligar o passeio em Configurações.
+- O humor dele (próspero, tranquilo, atento ou preocupado) vem das suas contas, do limite do mês e dos gastos. Ele fica no topo da tela; em telas largas também pode passear, e dá para desligar.
 
 **Privacidade e dados**
-- Onboarding de 60 segundos em 4 passos: idioma, moeda, nome do sapo e ponto de partida (começar do zero ou com dados de demonstração em 1 clique).
-- **Configurações → Backup e Restauração** exporta todas as tabelas para um arquivo JSON e restaura tudo de forma atômica (detalhes em [Seus dados](#seus-dados)).
-- **Configurações → Senha do app** pede uma senha quando o Keroo abre e depois de 10 minutos sem uso. Só um hash da senha, com sal, fica guardado.
-- **Um atalho na área de trabalho no Windows** abre o Keroo na própria janela com dois cliques (veja [Atalho na área de trabalho](#atalho-na-área-de-trabalho-windows)).
-- Reset completo (clean slate), tema claro, escuro ou do sistema, e um PWA instalável que funciona offline.
+- **Backup e Restauração** exporta todas as tabelas para um arquivo JSON e restaura tudo de forma atômica (detalhes em [Seus dados](#seus-dados)).
+- **Sincronização entre aparelhos** (opcional) guarda uma cópia criptografada que o servidor não consegue ler.
+- **Senha do app** pede uma senha quando o Keroo abre e depois de 10 minutos sem uso.
+- PWA instalável que funciona offline, com tema claro, escuro ou do sistema, e um [atalho na área de trabalho do Windows](#atalho-na-área-de-trabalho-windows).
 
 ## Começando
 
@@ -161,8 +152,6 @@ Exporte um backup com frequência e guarde em um lugar de confiança.
 
 ## Alguns conceitos
 
-**Orçamento por envelopes.** Todo dinheiro que entra ganha uma função: você distribui o valor em "envelopes" por categoria, os gastos vão consumindo cada um, e o que sobra (ou estoura) passa para o mês seguinte.
-
 **Acerto de contas (netting).** Em vez de acompanhar cada despesa dividida separadamente, tudo entre você e uma pessoa vira um número só: quem deve a quem, e quanto.
 
 **Jin Chan.** O sapo do dinheiro do folclore chinês, normalmente com três patas e uma moeda na boca, que traria prosperidade. O Keroo é uma versão original e mais fofa dele, segurando uma moeda de ouro com um furo quadrado.
@@ -172,7 +161,7 @@ Exporte um backup com frequência e guarde em um lugar de confiança.
 - **Só centavos inteiros.** Todo valor é guardado e calculado como um número inteiro de centavos. Hooks do Dexie rejeitam valores não inteiros em qualquer campo monetário, e as divisões usam arredondamento explícito ou distribuição do resto.
 - **Mascote determinístico.** `evaluateKerooMood` é uma função pura e síncrona, sem IA, sem rede e sem aleatoriedade. Os testes garantem menos de 2 ms por avaliação.
 - **Paridade total de tradução.** `src/i18n/en-US.json` é a fonte de autoria e `src/i18n/pt-BR.json` precisa ter exatamente as mesmas chaves. Os testes falham se faltar uma chave ou se houver texto de interface fixo no código.
-- **Testes.** 26 arquivos com 579 testes (Vitest, jsdom, fake-indexeddb). A CI roda a checagem de tipos, os testes e o build no Node 22 e 24.
+- **Testes.** Vitest com jsdom e fake-indexeddb. A CI roda a checagem de tipos, os testes e o build no Node 22 e 24.
 
 Para ir mais fundo (documentos em inglês):
 
@@ -181,7 +170,6 @@ Para ir mais fundo (documentos em inglês):
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arquitetura, fluxo de dados, motor do mascote, PWA e importação de extratos
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md): as 14 tabelas do IndexedDB e seus índices
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): tokens de cor OKLCH, tipografia e layout
-- [docs/ROADMAP.md](docs/ROADMAP.md): as seis etapas de desenvolvimento
 
 ## Navegadores suportados
 
@@ -197,15 +185,14 @@ Abra o Keroo por HTTPS, ou em `localhost` durante o desenvolvimento. Os navegado
 
 ## Status e limitações
 
-O Keroo está na **v0.2.0**, com as seis etapas do roadmap concluídas. Vale saber:
+O Keroo está na **v0.2.0**. Vale saber:
 
 - **Dois idiomas:** inglês (en-US, o padrão) e português do Brasil (pt-BR).
-- **Ainda sem demo online.** Rode localmente e carregue os dados de demonstração em 1 clique para conhecer o app.
-- **Uma dica ainda não aparece no Painel.** A comparação entre delivery e mercado está implementada e testada, mas as categorias ainda não têm uma marcação de "delivery" ou "mercado", então o Painel não tem como alimentá-la.
-- **Sem sincronização na nuvem, de propósito.** Cada navegador tem seus próprios dados. Para trocar de aparelho, exporte um backup e restaure no novo.
-- **Envelopes e regras ainda não têm telas de edição.** Os dois motores estão implementados e testados, e o Painel lê os dados dos envelopes (criados pelos dados de demonstração e pelas contas pagas pelo Keroo), mas ainda não há tela para distribuir dinheiro nos envelopes nem para criar ou editar regras de categorização. As regras só funcionam se já existirem, por exemplo vindas de um backup restaurado.
-- **A divisão na tela é meio a meio.** O motor também faz divisão igual entre várias pessoas, por porcentagem e por valor exato, mas a tela de Divisão & Amigos por enquanto só oferece 50/50 entre você e um contato.
-- **Só lançamentos simples podem ser corrigidos.** Receitas, despesas e transferências podem ser editadas ou excluídas no extrato. Lançamentos criados por um parcelamento, pelo pagamento de uma conta, por uma divisão ou por um cofrinho ainda não, e contas, cartões, cofrinhos e contatos ainda não podem ser renomeados nem removidos.
+- **A sincronização copia, não mistura.** Ela foi feita para usar um aparelho de cada vez (veja [Seus dados](#seus-dados)).
+- **Compras com juros não podem ser editadas**, só apagadas e lançadas de novo.
+- **A divisão é meio a meio**, entre você e um contato.
+- **Regras de categorização ainda não têm tela.** Só funcionam se já existirem, por exemplo vindas de um backup restaurado.
+- **Sem conexão com o banco.** Os lançamentos vêm de você ou de um extrato que você importa.
 
 ## Como contribuir
 
@@ -218,7 +205,7 @@ Antes de abrir um pull request, rode `npm run typecheck`, `npm test` e `npm run 
 O Keroo não compartilha código com estes projetos; eles inspiraram o visual e as ideias:
 
 - [Sure](https://github.com/we-promise/sure), o fork comunitário do Maybe Finance: o visual calmo e minimalista
-- [Actual Budget](https://actualbudget.org/): dados local-first e orçamento por envelopes
+- [Actual Budget](https://actualbudget.org/): dados local-first
 - [Wallos](https://github.com/ellite/Wallos): o radar de assinaturas
 - [Firefly III](https://www.firefly-iii.org/) e Oinc: cofrinhos e regras de categorização automática
 

@@ -15,13 +15,13 @@
 
 </div>
 
-<p align="center">
-  <img src="docs/demo.gif" width="390" alt="Animated tour of Keroo on a phone with demo data: the frog dashboard with a bill reminder, stats, bills radar and insights; adding a coffee expense; card installments; subscriptions and bills; then marking the bill as paid so the frog turns to Thriving">
-</p>
+Use it now at **[keroo-money.vercel.app](https://keroo-money.vercel.app)**, or [run it yourself](#quick-start). It starts empty, and your data stays in your browser.
 
 ## Why Keroo
 
-Keroo is a personal finance app that lives entirely in your browser. There is no server, no account and no sign-up: your numbers are stored on your own device and never leave it.
+Keroo is a personal finance app that lives entirely in your browser. There is no account and no sign-up: your numbers are stored on your own device, and they only leave it if you turn on the optional encrypted sync.
+
+It does not try to replace your bank. You do not keep account balances up to date; you write down what you spend and what is coming due, and Keroo answers how much is left this month.
 
 It is built around how people in Brazil actually handle money: card purchases split into *parcelas* (installments), Pix transfers between friends, and a steady stream of bills and *boletos* to remember. None of that is Brazil-only, though. The app speaks English and Brazilian Portuguese and works in US dollars, euros or reais.
 
@@ -29,45 +29,40 @@ Keroo, the frog, keeps an eye on your bills and spending and reacts to them. Its
 
 ## Features
 
-**Budgeting**
-- Checking, savings, cash, investment and credit card accounts, each with its own ledger, plus net worth and liquid cash on the dashboard.
-- A quick-add transaction button, and a command palette on <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>K</kbd>.
-- An envelope budgeting engine: a To-Be-Budgeted pool, per-category available balances, and monthly rollover that either carries overspending forward or resets it to zero. See [Status & limitations](#status--limitations) for how much of it the screens expose today.
+**The month at a glance (Home)**
+- What is left of your monthly limit after what you spent and what is still due. Without a limit, how much you spent.
+- Bills due in the next days, each with a **Paid** button.
+- Spending by category, the card installments already committed for the coming months, and the latest entries.
+- A month switcher to look back or ahead.
+
+**Adding an expense**
+- The **+** button opens a keypad: amount, category, how you paid (Pix, debit, cash or credit) and, for credit, the number of installments. The payment method's account is created on first use.
+- The **Expenses** tab lists the month. Tap an entry to correct or delete it.
 
 **Cards & installments**
-- Card purchases in 1x to 24x, placed on the right statement using the card's closing day and due day.
+- Purchases in 1x to 24x. Each installment counts only in its own month, and a single credit purchase counts on the day you bought it.
 - Any leftover cent goes on the first installment, so the installments always add up to the exact purchase amount.
-- Optional monthly interest (Tabela Price amortization), and a 6 to 24 month timeline of what each future statement will carry.
+- Optional monthly interest (Tabela Price amortization), and a 6 to 24 month timeline of future statements.
 
-**Bills radar**
+**Bills**
 - Subscriptions and recurring bills, from weekly to annual, with the original due day kept intact through short months.
-- Each bill moves through five states (paid, upcoming, due soon, due today, overdue), and the radar flags anything due within 3 days.
-- The yearly cost of everything you subscribe to.
-- Check-in prompts from Keroo: mark a bill **Paid!** (records the expense and updates the account and the category envelope in one step), **Snooze** it until tomorrow, or **Edit** the amount of a variable bill.
+- Five states (paid, upcoming, due soon, due today, overdue) and the yearly cost of everything you subscribe to.
+- Paying a bill records the expense and moves the bill to its next due date in one step. Deleting that expense takes the payment back.
 
-**Goals**
-- Piggy banks (*Cofrinhos*): savings goals with a target amount and an optional target date, deposits and withdrawals, and how much to save each month to get there on time.
-
-**Split**
-- Add friends or roommates (optionally with their Pix key or phone) and split expenses 50/50. When the total has an odd cent, the person who paid absorbs it.
-- Everything with a contact nets into one running balance ("you owe" or "to receive") that you can settle in one click.
-
-**Import & rules**
-- Import a CSV or OFX bank statement by choosing the file or pasting its text. It is parsed in the browser, with delimiters, date formats and Brazilian (`1.234,56`) vs US (`1,234.56`) number formats detected automatically.
-- You get a preview first. Transactions already in the account are detected by hash and skipped, invalid rows are counted, and the rest is saved in a single transaction that also updates the account balance.
-- An auto-categorization rule engine picks a category as you type the payee of a manual transaction.
+**Also there when you need it (More)**
+- **Accounts:** entries by account, income, transfers, and CSV or OFX statement import. The file is read in the browser, with a preview, and entries already in the account are skipped.
+- **Piggy banks (*Cofrinhos*):** savings goals with a target, an optional date and how much to save each month.
+- **Split:** share expenses 50/50 with friends or roommates, keep one running balance per person and settle it in one tap.
+- **Settings:** language, currency, theme, backup, sync, app lock, demo data and start over.
 
 **Keroo the frog**
-- Five moods (thriving, calm, alert, sweating, sleepy), chosen from your bills, budget and spending. Keroo is a painted illustration that breathes and blinks, and reacts to its mood with a tilt, a hop or a nap (a still image when your system asks for reduced motion).
-- Spending insights on the dashboard, computed on your device: a sudden jump in a category compared with your last three months, a month where installments drop off, your annual subscription total, and money friends owe you.
-- An optional roaming companion that hops around the screen. You name your frog during onboarding and can turn roaming off in Settings.
+- Its mood (thriving, calm, alert or sweating) is chosen from your bills, monthly limit and spending. It sits in the header; on wide screens it can also roam around, which you can turn off.
 
 **Privacy & data**
-- A 60-second, 4-step onboarding: language, currency, your frog's name, then start empty or with 1-click demo data.
-- **Settings → Backup & Restore** exports every table to a JSON file and restores it atomically (details in [Your data](#your-data)).
-- **Settings → App lock** asks for a password when Keroo opens and after 10 minutes without use. Only a salted hash of the password is stored.
-- **A desktop shortcut on Windows** opens Keroo in its own window with a double-click (see [Desktop shortcut](#desktop-shortcut-windows)).
-- Clean-slate reset, light/dark/system theme, and an installable PWA that works offline.
+- **Backup & Restore** exports every table to a JSON file and restores it atomically (details in [Your data](#your-data)).
+- **Sync between devices** (optional) keeps an encrypted copy the server cannot read.
+- **App lock** asks for a password when Keroo opens and after 10 minutes without use.
+- An installable PWA that works offline, in light, dark or system theme, plus a [desktop shortcut on Windows](#desktop-shortcut-windows).
 
 ## Quick start
 
@@ -163,8 +158,6 @@ Export a backup regularly and keep it somewhere you trust.
 
 **Boleto.** A bank slip with a barcode, widely used in Brazil for bills, rent, school fees and online shopping. In Keroo a boleto is tracked like any other recurring bill in the bills radar.
 
-**Envelope budgeting.** Every bit of income gets a job: you assign money to category "envelopes", spending draws them down, and whatever is left (or overspent) rolls over to the next month.
-
 **Split / IOU netting.** Instead of tracking each shared expense on its own, everything between you and one person collapses into a single net number: who owes whom, and how much.
 
 **Jin Chan.** The money frog of Chinese folklore, usually shown with three legs and a coin in its mouth, said to bring prosperity. Keroo is an original, friendlier take on it, holding a gold coin with a square hole.
@@ -174,7 +167,7 @@ Export a backup regularly and keep it somewhere you trust.
 - **Integer cents only.** Every amount is stored and computed as a whole number of cents. Dexie hooks reject non-integer values on every monetary field, and divisions use explicit rounding or remainder allocation.
 - **A deterministic mascot.** `evaluateKerooMood` is a pure, synchronous function with no AI, no network calls and no randomness. Tests keep it under 2 ms per evaluation.
 - **100% translation parity.** `src/i18n/en-US.json` is the authoring source, and `src/i18n/pt-BR.json` must have exactly the same keys. Tests fail on a missing key or a hardcoded UI string.
-- **Tests.** 26 test files with 579 tests (Vitest, jsdom, fake-indexeddb). CI runs the typecheck, the tests and the build on Node 22 and 24.
+- **Tests.** Vitest with jsdom and fake-indexeddb. CI runs the typecheck, the tests and the build on Node 22 and 24.
 
 Further reading:
 
@@ -183,7 +176,6 @@ Further reading:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design, data flow, mascot engine, PWA and statement import
 - [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md): the 14 IndexedDB tables and their indexes
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): OKLCH color tokens, typography and layout
-- [docs/ROADMAP.md](docs/ROADMAP.md): the six development stages
 
 ## Browser support
 
@@ -199,15 +191,14 @@ Open Keroo over HTTPS, or on `localhost` while developing. Browsers turn off ser
 
 ## Status & limitations
 
-Keroo is at **v0.2.0**, and all six roadmap stages are complete. Things to know:
+Keroo is at **v0.2.0**. Things to know:
 
 - **Two languages:** English (en-US, the default) and Brazilian Portuguese (pt-BR).
-- **No live demo yet.** Run it locally and load the 1-click demo data to look around.
-- **One insight is not on the dashboard yet.** The takeout-vs-groceries check is implemented and tested, but categories have no "takeout" or "groceries" marker yet, so the dashboard cannot feed it.
-- **No cloud sync, by design.** Each browser keeps its own separate data. To move to another device, export a backup and restore it there.
-- **No editing screens for envelopes or rules yet.** Both engines are implemented and tested, and the dashboard reads envelope data (created by the demo dataset and by bills paid through Keroo), but there is no screen yet to assign money to envelopes or to create and edit auto-categorization rules. Rules only take effect if they already exist, for example from a restored backup.
-- **Split is 50/50 on screen.** The split engine also handles equal, percentage and exact-amount splits, but the Split view only offers 50/50 between you and one contact for now.
-- **Only plain entries can be corrected.** Income, expense and transfer rows can be edited or deleted from the ledger. Rows created by an installment plan, a bill payment, a split or a piggy bank cannot yet, and accounts, cards, piggy banks and contacts cannot be renamed or removed.
+- **Sync copies, it does not merge.** It is made for using one device at a time (see [Your data](#your-data)).
+- **Purchases with interest cannot be edited**, only deleted and entered again.
+- **Split is 50/50**, between you and one contact.
+- **Categorization rules have no screen yet.** They only take effect if they already exist, for example from a restored backup.
+- **No bank connection.** Entries come from you or from a statement file you import.
 
 ## Contributing
 
@@ -220,9 +211,9 @@ Before opening a pull request, run `npm run typecheck`, `npm test` and `npm run 
 Keroo shares no code with these projects. They inspired its design and ideas:
 
 - [Sure](https://github.com/we-promise/sure), the community fork of Maybe Finance: the calm, minimal look
-- [Actual Budget](https://actualbudget.org/): local-first data and envelope budgeting
+- [Actual Budget](https://actualbudget.org/): local-first data
 - [Wallos](https://github.com/ellite/Wallos): the subscription radar
-- [Firefly III](https://www.firefly-iii.org/) and Oinc: piggy banks and auto-categorization rules
+- [Firefly III](https://www.firefly-iii.org/) and Oinc: piggy banks and categorization rules
 
 ## License
 

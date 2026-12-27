@@ -48,7 +48,6 @@ Saíram da tela inicial: patrimônio, saldo, receitas, os conselhos do sapo e o 
 - Compras com juros só podem ser apagadas e lançadas de novo.
 - Contas, Cartões, A vencer, Cofrinhos e Dividir receberam um ajuste para o celular, mas a estrutura das telas é a mesma.
 - Atualização, sincronização e backup entre a versão publicada e esta foram testados no computador, não em dois aparelhos reais.
-- A organização geral do código ainda não começou.
 - Nada foi testado num iPhone real.
 
 ## Outros pontos da revisão final

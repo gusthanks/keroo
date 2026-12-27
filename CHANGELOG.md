@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Code and repository cleanup
+- Removed the engines, components and texts the redesign left without use (envelope budgeting, insights, speech bubble and others).
+- Each screen's dialogs moved to `src/components/<area>`, and every write that touches several records to `src/db`.
+- Docs rewritten for the app as it is today; the finished roadmap was removed.
+- Fixed: paying a bill now writes the same records from Home and from the bills screen.
+- Fixed: the settle-up note follows the language in use instead of always being in Portuguese.
+- Fixed: "New transaction" in Accounts saves even before any account exists.
+
 ### Redesign for daily use on the phone
 - Home rebuilt around the month: what is left, what is coming due, spending by category, committed installments.
 - Keypad sheet to add an expense; a payment method is created on first use. Monthly spending limit.
