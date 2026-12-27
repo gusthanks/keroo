@@ -60,7 +60,7 @@ export const LockScreen: React.FC<LockScreenProps> = ({ record, onUnlock, onEras
 
   return (
     <div
-      className="min-h-screen bg-surface-canvas flex items-center justify-center p-6"
+      className="min-h-dvh bg-surface-canvas flex items-center justify-center p-6"
       data-testid="lock-screen"
     >
       <div className="w-full max-w-sm bg-surface-card border border-border-subtle rounded-2xl p-6 shadow-sm space-y-5">

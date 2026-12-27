@@ -18,7 +18,7 @@ Um app de uso diário que não substitui o banco e não pede que você mantenha 
 |---|---|---|
 | Sem nenhuma conta, "Salvar Transação" não fazia nada | O primeiro gasto de quem começa do zero se perdia sem aviso | Aviso com botão "Criar conta"; salvar fica desativado |
 | Sapo flutuante sobre a barra inferior | Roubava o toque das abas | No celular ele fica acima da barra, inclusive ao arrastar |
-| Cabeçalho atrás do relógio | Título e botões disputavam a barra de status | `safe-area-inset-top` no cabeçalho; faixa escura no tema claro |
+| Cabeçalho atrás do relógio | Título e botões disputavam a barra de status | Cabeçalho opaco, da mesma cor da área do relógio |
 | Campos de valor abriam o teclado de letras | Um toque a mais em cada lançamento | `inputMode="decimal"` |
 | Janelas sem respeitar as áreas seguras | Conteúdo alto podia ficar sob o relógio | Margens com `safe-area-inset`, sem arrastar a página atrás |
 | Seletores e datas claros no tema escuro | Controles nativos destoavam | `color-scheme: dark` |

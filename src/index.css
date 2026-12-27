@@ -129,16 +129,27 @@ html.dark {
   color-scheme: dark;
 }
 
-/* iPhone installed app: the status bar is translucent with white text, so the light theme
-   needs a dark strip behind it. The inset is 0 everywhere else. */
-html:not(.dark) body::before {
-  content: '';
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: env(safe-area-inset-top, 0px);
-  background: #000;
-  z-index: 60;
-  pointer-events: none;
+/* Room the header leaves for the clock. Icons added to the Home Screen while the app used the
+   "black-translucent" status bar draw under the clock, and iOS 26 and later blur that area a
+   little past it, so the header's content moves down by up to 0.75rem there. With no inset
+   (new icons, browser tabs, desktop) this is 0. */
+:root {
+  --header-inset: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 0.75rem));
+}
+
+/* Those same icons on iOS 18 and earlier always show a white clock, so the light theme needs a
+   dark strip behind it. From iOS 26 the clock follows what is behind it and the strip would only
+   turn into a grey smear. Safari 26 is the first with anchor positioning. */
+@supports not (anchor-name: --keroo) {
+  html:not(.dark) body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: env(safe-area-inset-top, 0px);
+    background: #000;
+    z-index: 60;
+    pointer-events: none;
+  }
 }
 
 /* Mandatory Tabular Numerals for currency, metrics, dates */

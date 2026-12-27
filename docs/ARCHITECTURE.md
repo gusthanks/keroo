@@ -185,7 +185,8 @@ The manifest configures standalone display, `orientation: "any"`, a single `them
 
 ### 5.3 iOS Safari Safe Area Adaptation
 To ensure an ergonomic native feel on iPhone devices with the Home Indicator bar:
-- Viewport configuration: `width=device-width, initial-scale=1.0, viewport-fit=cover` (pinch-zoom stays enabled for accessibility), plus the `apple-mobile-web-app-capable` and `black-translucent` status-bar meta tags in `index.html`.
+- Viewport configuration: `width=device-width, initial-scale=1.0, viewport-fit=cover` (pinch-zoom stays enabled for accessibility), plus the `apple-mobile-web-app-capable` meta tag in `index.html`.
+- Clock area: the status bar style is `default`, so the installed app starts below the clock and iOS 26+ paints that area with the header's colour. For that the header must stay opaque, full width and at the top edge, without `backdrop-filter`. iOS reads the style when the icon is added: icons from before this change still draw under the clock, and `--header-inset` in `src/index.css` moves the header's content away from the system blur there.
 - Mobile bottom navigation uses `padding-bottom: max(0.75rem, env(safe-area-inset-bottom))` to prevent overlap with the system indicator.
 - Minimum 48px touch target hit areas for all interactive buttons.
 - Form inputs enforce `text-base` (16px) font size on mobile viewports to prevent iOS Safari auto-zoom behavior.

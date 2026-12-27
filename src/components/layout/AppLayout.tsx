@@ -44,7 +44,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const { language } = useTranslation();
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-text-primary flex flex-row">
+    <div className="min-h-dvh bg-surface-canvas text-text-primary flex flex-row">
       {/* 1. Desktop Fixed Left Sidebar */}
       <div className="hidden md:flex shrink-0">
         <Sidebar

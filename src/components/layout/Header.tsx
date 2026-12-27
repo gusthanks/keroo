@@ -54,8 +54,10 @@ export const Header: React.FC<HeaderProps> = ({
     /Mac|iPod|iPhone|iPad/.test(navigator.platform || '');
 
   return (
+    // Opaque, full width and at the top edge: iOS paints the clock area with this colour.
+    // A translucent or blurred header would bring back a tinted band there.
     <header
-      className={`h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-border-subtle bg-surface-card/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 ${className}`}
+      className={`h-[calc(4rem+var(--header-inset))] pt-[var(--header-inset)] border-b border-border-subtle bg-surface-card px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 ${className}`}
       data-testid="app-header"
     >
       {/* Left: View Title & Subtitle */}

@@ -104,7 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`h-screen sticky top-0 bg-surface-card border-r border-border-subtle flex flex-col justify-between transition-all duration-300 z-30 select-none ${
+      className={`h-dvh sticky top-0 bg-surface-card border-r border-border-subtle flex flex-col justify-between transition-all duration-300 z-30 select-none ${
         isCollapsed ? 'w-[72px]' : 'w-[260px]'
       } ${className}`}
       data-testid="desktop-sidebar"

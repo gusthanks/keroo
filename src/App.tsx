@@ -174,7 +174,7 @@ const MainAppContent: React.FC = () => {
   // Initial loading state while Dexie initializes
   if (settings === undefined) {
     return (
-      <div className="min-h-screen bg-surface-canvas flex items-center justify-center p-6 text-text-secondary">
+      <div className="min-h-dvh bg-surface-canvas flex items-center justify-center p-6 text-text-secondary">
         <p className="animate-pulse">{t('common.loading')}</p>
       </div>
     );

@@ -23,12 +23,14 @@
     <meta name="twitter:card" content="summary" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Not "black-translucent": iOS 26 and later blur whatever that style draws behind the clock.
+         iOS reads this when the icon is added to the Home Screen, so older icons keep the old style. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#10b981" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)" />
     <title>Keroo — Personal Finance &amp; Mascot Companion</title>
   </head>
-  <body class="bg-surface-canvas text-text-primary antialiased min-h-screen">
+  <body class="bg-surface-canvas text-text-primary antialiased min-h-dvh">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
