@@ -19,10 +19,11 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
-  Pencil,
 } from 'lucide-react';
 import { ensureAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
+import { SelectField } from '../components/common/SelectField';
+import { EditButton } from '../components/common/EditButton';
 
 export interface PiggyBanksViewProps {
   currency?: SupportedCurrency;
@@ -330,17 +331,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
 <Badge variant={isCompleted ? 'success' : 'coin'} size="sm">
                       {isCompleted ? t('piggy_banks.completed') : `${Math.round(percentage)}%`}
                     </Badge>
-<button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setManaged(pb);
-                    }}
-                    aria-label={t('manage.edit', { name: pb.name })}
-                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
-                  >
-                    <Pencil className="w-4 h-4" aria-hidden="true" />
-                  </button>
+<EditButton name={pb.name} onClick={() => setManaged(pb)} />
 </div>
                   </div>
 
@@ -454,24 +445,19 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
             </p>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-text-primary">
-              {actionType === 'deposit'
+          <SelectField
+            label={actionType === 'deposit'
                 ? t('piggy_banks.take_from_account')
                 : t('piggy_banks.put_in_account')}
-            </label>
-            <select
-              value={selectedAccountId}
-              onChange={(e) => setSelectedAccountId(e.target.value)}
-              className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-            >
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({formatCurrency(a.currentBalanceCents, a.currency || currency, language)})
-                </option>
-              ))}
-            </select>
-          </div>
+            value={selectedAccountId}
+            onChange={(e) => setSelectedAccountId(e.target.value)}
+          >
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} ({formatCurrency(a.currentBalanceCents, a.currency || currency, language)})
+              </option>
+            ))}
+          </SelectField>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <Button variant="ghost" onClick={() => setIsDepositWithdrawOpen(false)}>

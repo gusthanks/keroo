@@ -28,10 +28,11 @@ import {
   Repeat,
   Calendar,
   Trash2,
-  Pencil,
 } from 'lucide-react';
 import { ensureAccount, payBill } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
+import { SelectField } from '../components/common/SelectField';
+import { EditButton } from '../components/common/EditButton';
 
 export interface SubscriptionsViewProps {
   currency?: SupportedCurrency;
@@ -293,17 +294,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
                         <h4 className="text-sm font-semibold text-text-primary truncate">
                           {bill.name}
                         </h4>
-<button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setManaged(findOriginalBill(bill.id) ?? null);
-                    }}
-                    aria-label={t('manage.edit', { name: bill.name })}
-                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
-                  >
-                    <Pencil className="w-4 h-4" aria-hidden="true" />
-                  </button>
+<EditButton name={bill.name} onClick={() => setManaged(findOriginalBill(bill.id) ?? null)} />
                         <Badge variant={BILL_STATUS_VARIANT[bill.currentStatus]} size="sm">
                           {t(`subscriptions.status.${bill.currentStatus.toLowerCase()}`)}
                         </Badge>
@@ -404,20 +395,17 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
               onChange={(e) => setAmountStr(e.target.value)}
               required
             />
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('subscriptions.cadence_label')}</label>
-              <select
-                value={cadence}
-                onChange={(e) => setCadence(e.target.value as SubscriptionCadence)}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                {BILL_CADENCES.map((c) => (
-                  <option key={c} value={c}>
-                    {t(`subscriptions.cadence.${c}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('subscriptions.cadence_label')}
+              value={cadence}
+              onChange={(e) => setCadence(e.target.value as SubscriptionCadence)}
+            >
+              {BILL_CADENCES.map((c) => (
+                <option key={c} value={c}>
+                  {t(`subscriptions.cadence.${c}`)}
+                </option>
+              ))}
+            </SelectField>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -442,35 +430,29 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('subscriptions.pay_account_label')}</label>
-              <select
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('subscriptions.pay_account_label')}
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+            >
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </SelectField>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('common.category')}</label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('common.category')}
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectField>
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">

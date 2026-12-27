@@ -33,6 +33,7 @@ import {
 type SplitRelationship = SplitParty['relationship'];
 import { removeContact } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
+import { SelectField } from '../components/common/SelectField';
 
 export interface SplitViewProps {
   currency?: SupportedCurrency;
@@ -537,20 +538,17 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
             required
           />
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-text-primary">{t('split.relationship_label')}</label>
-            <select
-              value={newContactRelationship}
-              onChange={(e) => setNewContactRelationship(e.target.value as SplitRelationship)}
-              className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-            >
-              <option value="household_partner">{t('split.rel.household_partner')}</option>
-              <option value="roommate">{t('split.rel.roommate')}</option>
-              <option value="friend">{t('split.rel.friend')}</option>
-              <option value="family">{t('split.rel.family')}</option>
-              <option value="other">{t('split.rel.other')}</option>
-            </select>
-          </div>
+          <SelectField
+            label={t('split.relationship_label')}
+            value={newContactRelationship}
+            onChange={(e) => setNewContactRelationship(e.target.value as SplitRelationship)}
+          >
+            <option value="household_partner">{t('split.rel.household_partner')}</option>
+            <option value="roommate">{t('split.rel.roommate')}</option>
+            <option value="friend">{t('split.rel.friend')}</option>
+            <option value="family">{t('split.rel.family')}</option>
+            <option value="other">{t('split.rel.other')}</option>
+          </SelectField>
 
           <Input
             label={t('split.pix_label')}

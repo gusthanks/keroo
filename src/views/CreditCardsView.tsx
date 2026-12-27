@@ -24,13 +24,14 @@ import {
   Calendar,
   Clock,
   Layers,
-  Pencil,
 } from 'lucide-react';
 import type { Account } from '../types';
 import { committedInstallments, monthEntries, shiftMonth, sumEntries } from '../core/spending';
 import { monthName } from '../components/common/MonthSwitcher';
 import { removeAccount } from '../db/records';
 import { EditDialog, centsToText } from '../components/common/EditDialog';
+import { SelectField } from '../components/common/SelectField';
+import { EditButton } from '../components/common/EditButton';
 
 export interface CreditCardsViewProps {
   currency?: SupportedCurrency;
@@ -246,17 +247,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
                       </span>
                     </div>
                   </div>
-<button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setManaged(card);
-                    }}
-                    aria-label={t('manage.edit', { name: card.name })}
-                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-hover"
-                  >
-                    <Pencil className="w-4 h-4" aria-hidden="true" />
-                  </button>
+<EditButton name={card.name} onClick={() => setManaged(card)} />
                 </div>
 
                 <dl className="grid grid-cols-2 gap-3 tabular-nums">
@@ -456,39 +447,31 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
               onChange={(e) => setAmountStr(e.target.value)}
               required
             />
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">
-                {t('credit_cards.num_installments_label')}
-              </label>
-              <select
-                value={numInstallments}
-                onChange={(e) => setNumInstallments(parseInt(e.target.value, 10))}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                {[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map((n) => (
-                  <option key={n} value={n}>
-                    {n}x {n === 1 ? t('credit_cards.upfront_hint') : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('credit_cards.num_installments_label')}
+              value={numInstallments}
+              onChange={(e) => setNumInstallments(parseInt(e.target.value, 10))}
+            >
+              {[1, 2, 3, 4, 5, 6, 8, 10, 12, 18, 24].map((n) => (
+                <option key={n} value={n}>
+                  {n}x {n === 1 ? t('credit_cards.upfront_hint') : ''}
+                </option>
+              ))}
+            </SelectField>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-text-primary">{t('accounts.type.credit_card')}</label>
-              <select
-                value={selectedCardId}
-                onChange={(e) => setSelectedCardId(e.target.value)}
-                className="w-full bg-surface-card border border-border-subtle rounded-xl px-3 py-2 text-base sm:text-sm text-text-primary outline-none focus:border-brand"
-              >
-                {creditCards.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {t('credit_cards.card_option', { name: c.name, day: c.closingDay ?? '—' })}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label={t('accounts.type.credit_card')}
+              value={selectedCardId}
+              onChange={(e) => setSelectedCardId(e.target.value)}
+            >
+              {creditCards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {t('credit_cards.card_option', { name: c.name, day: c.closingDay ?? '—' })}
+                </option>
+              ))}
+            </SelectField>
 
             <Input
               type="date"
