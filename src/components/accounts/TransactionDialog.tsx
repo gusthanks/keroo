@@ -3,8 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Trash2 } from 'lucide-react';
 import { db } from '../../db';
 import { addTransaction, createTransfer, updateTransaction } from '../../db/ledger';
-import { removeEntry } from '../../db/records';
+import { ensureAccount, removeEntry } from '../../db/records';
 import { useTranslation } from '../../i18n';
+import { accountDefaults } from '../../i18n/accountDefaults';
 import type { Account, Category, SupportedCurrency, Transaction, TransactionType } from '../../types';
 import { formatCurrency, parseCurrencyToCents } from '../../core/currency';
 import { applyAutoRules } from '../../core/autoRules';
@@ -99,10 +100,14 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
       return;
     }
 
-    const accId = accountId || accounts[0]?.id;
-    if (!accId) return;
+    if (type === 'transfer' && accounts.length < 2) {
+      setError(t('accounts.ledger_err.SAME_ACCOUNT'));
+      return;
+    }
 
     try {
+      const accId =
+        accountId || accounts[0]?.id || (await ensureAccount(db, 'pix', accountDefaults(t, currency))).id;
       if (editing) {
         await updateTransaction(db, editing.id, {
           accountId: accId,

@@ -71,6 +71,22 @@ describe('Accounts ledger: edit, delete, transfer and file import', () => {
       </I18nProvider>
     );
 
+  it('saves a first entry even when there is no account yet', async () => {
+    await db.accounts.clear();
+    await db.transactions.clear();
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nova Transação' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Beneficiário/i), { target: { value: 'Feira' } });
+    fireEvent.change(within(dialog).getByLabelText(/^Valor/i), { target: { value: '12,50' } });
+    fireEvent.submit(dialog.querySelector('form')!);
+
+    await waitFor(async () => expect(await db.transactions.count()).toBe(1));
+    const [account] = await db.accounts.toArray();
+    expect(account.currentBalanceCents).toBe(-1_250);
+    expect(await db.transactions.toArray()).toMatchObject([{ payee: 'Feira', accountId: account.id }]);
+  });
+
   it('edits a transaction from the ledger and adjusts the account balance', async () => {
     renderView();
     fireEvent.click(await screen.findByTestId('ledger-open-tx-padaria'));
