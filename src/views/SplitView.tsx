@@ -3,24 +3,17 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useTranslation } from '../i18n';
 import type {
-  SplitExpense,
   SplitParty,
-  SplitSettlement,
   SupportedCurrency,
 } from '../types';
 import {
   calculateBilateralSummary,
-  split50_50,
-  createSettlement,
   type BilateralSummary,
 } from '../core/split';
-import { formatCurrency, parseCurrencyToCents } from '../core/currency';
-import { getLocalTodayISO } from '../core/dates';
+import { formatCurrency } from '../core/currency';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
-import { Input } from '../components/common/Input';
-import { Modal } from '../components/common/Modal';
 import {
   Users,
   Plus,
@@ -29,11 +22,12 @@ import {
   ArrowRightLeft,
   UserPlus,
 } from 'lucide-react';
-
-type SplitRelationship = SplitParty['relationship'];
 import { removeContact } from '../db/records';
-import { EditDialog, centsToText } from '../components/common/EditDialog';
-import { SelectField } from '../components/common/SelectField';
+import { EditDialog } from '../components/common/EditDialog';
+import { ContactDialog } from '../components/split/ContactDialog';
+import { EntryEditDialog } from '../components/split/EntryEditDialog';
+import { SettleDialog } from '../components/split/SettleDialog';
+import { SharedExpenseDialog } from '../components/split/SharedExpenseDialog';
 
 export interface SplitViewProps {
   currency?: SupportedCurrency;
@@ -41,7 +35,6 @@ export interface SplitViewProps {
 
 export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
   const { t, language } = useTranslation();
-  const today = getLocalTodayISO();
 
   // Queries
   const allContacts = useLiveQuery(() => db.split_parties.toArray(), [], []);
@@ -58,18 +51,6 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [isSettleOpen, setIsSettleOpen] = useState(false);
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
-
-  // New Expense Form State
-  const [expenseDesc, setExpenseDesc] = useState('');
-  const [expenseAmountStr, setExpenseAmountStr] = useState('');
-  const [paidByParty, setPaidByParty] = useState<'USER' | string>('USER');
-  const [expenseDate, setExpenseDate] = useState(today);
-
-  // New Contact Form State
-  const [newContactName, setNewContactName] = useState('');
-  const [newContactRelationship, setNewContactRelationship] =
-    useState<SplitRelationship>('household_partner');
-  const [newContactPix, setNewContactPix] = useState('');
 
   // Active contact object
   const activeContact = useMemo(() => {
@@ -121,78 +102,6 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
     return [...expList, ...setList].sort((a, b) => b.date.localeCompare(a.date));
   }, [activeContact, allExpenses, allSettlements, t]);
 
-  // Handle Add Contact
-  const handleCreateContact = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newContactName.trim()) return;
-
-    const newContact: SplitParty = {
-      id: crypto.randomUUID(),
-      name: newContactName.trim(),
-      phoneOrPix: newContactPix.trim() || undefined,
-      relationship: newContactRelationship,
-      isArchived: false,
-      createdAt: new Date().toISOString(),
-    };
-
-    await db.split_parties.add(newContact);
-    setSelectedContactId(newContact.id);
-    setNewContactName('');
-    setNewContactPix('');
-    setIsAddContactOpen(false);
-  };
-
-  // Handle Create Split Expense (50/50 with odd-cent payer absorption)
-  const handleCreateExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeContact) return;
-
-    const totalCents = parseCurrencyToCents(expenseAmountStr, { locale: language, currency });
-    if (totalCents <= 0 || !expenseDesc.trim()) return;
-
-    const shares = split50_50(totalCents, paidByParty, activeContact.id);
-
-    const expense: SplitExpense = {
-      id: crypto.randomUUID(),
-      description: expenseDesc.trim(),
-      totalAmountCents: totalCents,
-      currency,
-      date: expenseDate,
-      paidByPartyId: paidByParty,
-      splitMethod: 'equal_50_50',
-      shares,
-      createdAt: new Date().toISOString(),
-    };
-
-    await db.split_expenses.add(expense);
-
-    setExpenseDesc('');
-    setExpenseAmountStr('');
-    setIsAddExpenseOpen(false);
-  };
-
-  // Handle 1-Click Settle Balance (brings running net balance to R$ 0,00)
-  const handleSettle = async () => {
-    if (!activeContact || !bilateralBalance) return;
-    if (bilateralBalance.direction === 'SETTLED') return;
-
-    const fromParty =
-      bilateralBalance.direction === 'A_OWES_B' ? 'USER' : activeContact.id;
-    const toParty =
-      bilateralBalance.direction === 'A_OWES_B' ? activeContact.id : 'USER';
-
-    const settlement: SplitSettlement = createSettlement(
-      fromParty,
-      toParty,
-      bilateralBalance.settlementAmountCents,
-      today,
-      `Acerto completo com ${activeContact.name}`
-    );
-
-    await db.split_settlements.add(settlement);
-    setIsSettleOpen(false);
-  };
-
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -219,10 +128,7 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => {
-              setPaidByParty('USER');
-              setIsAddExpenseOpen(true);
-            }}
+            onClick={() => setIsAddExpenseOpen(true)}
             leadingIcon={<Plus className="w-4 h-4" />}
             disabled={!activeContact}
           >
@@ -289,7 +195,7 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
                     onClick={() => setManagedContact(activeContact)}
                     className="mb-2 text-xs text-brand-text underline underline-offset-4"
                   >
-                    {t('manage.edit', { name: activeContact!.name })}
+                    {t('manage.edit', { name: activeContact.name })}
                   </button>
                   <span className="text-xs font-medium text-text-secondary block">
                     {t('split.balance_with', { name: activeContact.name })}
@@ -417,156 +323,27 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
         </>
       )}
 
-      {/* Modal 1: Add Split Expense */}
-      <Modal
-        isOpen={isAddExpenseOpen}
-        onClose={() => setIsAddExpenseOpen(false)}
-        title={t('split.expense_modal_title', { name: activeContact?.name ?? '' })}
-        subtitle={t('split.expense_modal_subtitle')}
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreateExpense} className="space-y-4">
-          <Input
-            label={t('split.expense_desc_label')}
-            placeholder={t('split.expense_desc_placeholder')}
-            value={expenseDesc}
-            onChange={(e) => setExpenseDesc(e.target.value)}
-            required
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label={t('split.total_label')}
-              placeholder={t('common.amount_placeholder')}
-              inputMode="decimal"
-              value={expenseAmountStr}
-              onChange={(e) => setExpenseAmountStr(e.target.value)}
-              required
-            />
-
-            <Input
-              type="date"
-              label={t('split.expense_date_label')}
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-text-primary">{t('split.who_paid')}</label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaidByParty('USER')}
-                className={`p-2.5 rounded-xl border text-xs font-medium transition-colors ${
-                  paidByParty === 'USER'
-                    ? 'border-brand bg-brand-subtle text-brand-text'
-                    : 'border-border-subtle text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {t('split.i_paid')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaidByParty(activeContact?.id || '')}
-                className={`p-2.5 rounded-xl border text-xs font-medium transition-colors ${
-                  paidByParty !== 'USER'
-                    ? 'border-brand bg-brand-subtle text-brand-text'
-                    : 'border-border-subtle text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                {t('split.contact_paid', { name: activeContact?.name ?? '' })}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsAddExpenseOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('split.save_split')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal 2: 1-Click Settle Balance */}
-      <Modal
-        isOpen={isSettleOpen}
-        onClose={() => setIsSettleOpen(false)}
-        title={t('split.settle_balance')}
-        subtitle={t('split.settle_modal_subtitle', { name: activeContact?.name ?? '' })}
-        maxWidth="md"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-text-secondary leading-relaxed">
-            {t('split.settle_desc_pre')}{' '}
-            <strong className="text-text-primary tabular-nums">
-              {bilateralBalance &&
-                formatCurrency(bilateralBalance.settlementAmountCents, currency, language)}
-            </strong>
-            {t('split.settle_desc_post', { amount: formatCurrency(0, currency, language) })}
-          </p>
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsSettleOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button variant="primary" onClick={handleSettle}>
-              {t('split.confirm_settle')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Modal 3: Add Contact */}
-      <Modal
+      {activeContact && (
+        <SharedExpenseDialog
+          currency={currency}
+          contact={activeContact}
+          isOpen={isAddExpenseOpen}
+          onClose={() => setIsAddExpenseOpen(false)}
+        />
+      )}
+      {isSettleOpen && activeContact && bilateralBalance && (
+        <SettleDialog
+          currency={currency}
+          contact={activeContact}
+          balance={bilateralBalance}
+          onClose={() => setIsSettleOpen(false)}
+        />
+      )}
+      <ContactDialog
         isOpen={isAddContactOpen}
         onClose={() => setIsAddContactOpen(false)}
-        title={t('split.new_contact')}
-        subtitle={t('split.contact_modal_subtitle')}
-        maxWidth="md"
-      >
-        <form onSubmit={handleCreateContact} className="space-y-4">
-          <Input
-            label={t('split.contact_name_label')}
-            placeholder={t('split.contact_name_placeholder')}
-            value={newContactName}
-            onChange={(e) => setNewContactName(e.target.value)}
-            required
-          />
-
-          <SelectField
-            label={t('split.relationship_label')}
-            value={newContactRelationship}
-            onChange={(e) => setNewContactRelationship(e.target.value as SplitRelationship)}
-          >
-            <option value="household_partner">{t('split.rel.household_partner')}</option>
-            <option value="roommate">{t('split.rel.roommate')}</option>
-            <option value="friend">{t('split.rel.friend')}</option>
-            <option value="family">{t('split.rel.family')}</option>
-            <option value="other">{t('split.rel.other')}</option>
-          </SelectField>
-
-          <Input
-            label={t('split.pix_label')}
-            placeholder={t('split.pix_placeholder')}
-            value={newContactPix}
-            onChange={(e) => setNewContactPix(e.target.value)}
-          />
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button variant="ghost" onClick={() => setIsAddContactOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" variant="primary">
-              {t('split.register_contact')}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        onCreated={setSelectedContactId}
+      />
 
       {managedContact && (
         <EditDialog
@@ -581,45 +358,14 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
           deleteHint={t('manage.keeps_history')}
         />
       )}
-      {(() => {
-        if (!managedEntry) return null;
-        const expense = managedEntry.type === 'expense' ? allExpenses.find((e) => e.id === managedEntry.id) : undefined;
-        const settlement = managedEntry.type === 'settlement' ? allSettlements.find((s) => s.id === managedEntry.id) : undefined;
-        const record = expense ?? settlement;
-        if (!record) return null;
-        const total = expense ? expense.totalAmountCents : settlement!.amountCents;
-        return (
-          <EditDialog
-            title={t('manage.edit', { name: expense?.description ?? t('split.settlement_default') })}
-            fields={[
-              ...(expense ? [{ key: 'description', label: t('common.description'), value: expense.description }] : []),
-              { key: 'amount', label: t('split.total_label'), type: 'money' as const, value: centsToText(total, language) },
-              { key: 'date', label: t('common.date'), type: 'date' as const, value: record.date },
-            ]}
-            onClose={() => setManagedEntry(null)}
-            onSave={async (v) => {
-              const cents = parseCurrencyToCents(v.amount, { locale: language, currency });
-              if (cents <= 0) return t('manage.err_value');
-              if (!expense) {
-                await db.split_settlements.update(record.id, { amountCents: cents, date: v.date });
-                return;
-              }
-              const other = expense.shares.find((s) => s.partyId !== 'USER')?.partyId;
-              if (!v.description.trim() || !other) return t('manage.err_value');
-              await db.split_expenses.update(record.id, {
-                description: v.description.trim(),
-                totalAmountCents: cents,
-                date: v.date,
-                // The amount only changes the shares when it changes.
-                ...(cents === total
-                  ? {}
-                  : { shares: split50_50(cents, expense.paidByPartyId, other), splitMethod: 'equal_50_50' as const }),
-              });
-            }}
-            onDelete={() => (expense ? db.split_expenses.delete(record.id) : db.split_settlements.delete(record.id))}
-          />
-        );
-      })()}
+      {managedEntry && (
+        <EntryEditDialog
+          currency={currency}
+          expense={managedEntry.type === 'expense' ? allExpenses.find((e) => e.id === managedEntry.id) : undefined}
+          settlement={managedEntry.type === 'settlement' ? allSettlements.find((s) => s.id === managedEntry.id) : undefined}
+          onClose={() => setManagedEntry(null)}
+        />
+      )}
     </div>
   );
 };
