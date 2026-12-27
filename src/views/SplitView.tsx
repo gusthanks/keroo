@@ -418,6 +418,7 @@ export const SplitView: React.FC<SplitViewProps> = ({ currency = 'BRL' }) => {
             <Input
               label={t('split.total_label')}
               placeholder={t('common.amount_placeholder')}
+              inputMode="decimal"
               value={expenseAmountStr}
               onChange={(e) => setExpenseAmountStr(e.target.value)}
               required

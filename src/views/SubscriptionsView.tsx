@@ -442,6 +442,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({ currency =
             <Input
               label={t('common.amount_with_symbol', { symbol: currencySymbol })}
               placeholder={t('common.amount_placeholder')}
+              inputMode="decimal"
               value={amountStr}
               onChange={(e) => setAmountStr(e.target.value)}
               required

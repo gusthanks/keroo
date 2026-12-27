@@ -440,6 +440,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({ currency = 'BR
             <Input
               label={t('credit_cards.principal_label')}
               placeholder={t('common.amount_placeholder')}
+              inputMode="decimal"
               value={amountStr}
               onChange={(e) => setAmountStr(e.target.value)}
               required

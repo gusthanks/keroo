@@ -120,6 +120,23 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Native controls (select, date picker, scrollbars) follow the app theme. */
+html.dark {
+  color-scheme: dark;
+}
+
+/* iPhone installed app: the status bar is translucent with white text, so the light theme
+   needs a dark strip behind it. The inset is 0 everywhere else. */
+html:not(.dark) body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #000;
+  z-index: 60;
+  pointer-events: none;
+}
+
 /* Mandatory Tabular Numerals for currency, metrics, dates */
 .tabular-nums {
   font-variant-numeric: tabular-nums;

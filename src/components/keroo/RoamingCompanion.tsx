@@ -34,6 +34,9 @@ export interface RoamingCompanionProps {
   className?: string;
 }
 
+/** Room kept free below the pet: on phones the bottom navigation bar lives there. */
+const bottomReserve = () => (window.innerWidth < 768 ? 200 : 100);
+
 export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
   mood = 'calm',
   initialPose,
@@ -76,7 +79,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
   // Position state (bottom-right dock by default)
   const [position, setPosition] = useState<{ x: number; y: number }>({
     x: typeof window !== 'undefined' ? window.innerWidth - 130 : 500,
-    y: typeof window !== 'undefined' ? window.innerHeight - 150 : 500,
+    y: typeof window !== 'undefined' ? window.innerHeight - Math.max(150, bottomReserve()) : 500,
   });
 
   const dragStartRef = useRef<{ startX: number; startY: number; petX: number; petY: number }>({
@@ -98,7 +101,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
     const handleResize = () => {
       setPosition((prev) => {
         const maxX = Math.max(20, window.innerWidth - 110);
-        const maxY = Math.max(20, window.innerHeight - 110);
+        const maxY = Math.max(20, window.innerHeight - Math.max(110, bottomReserve()));
         return {
           x: Math.min(Math.max(20, prev.x), maxX),
           y: Math.min(Math.max(20, prev.y), maxY),
@@ -158,7 +161,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
 
       setPosition({
         x: Math.min(Math.max(10, newX), window.innerWidth - 100),
-        y: Math.min(Math.max(10, newY), window.innerHeight - 100),
+        y: Math.min(Math.max(10, newY), window.innerHeight - bottomReserve()),
       });
     };
 
@@ -172,7 +175,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
 
         setPosition({
           x: Math.min(Math.max(10, newX), window.innerWidth - 100),
-          y: Math.min(Math.max(10, newY), window.innerHeight - 100),
+          y: Math.min(Math.max(10, newY), window.innerHeight - bottomReserve()),
         });
       }
     };
@@ -185,7 +188,7 @@ export const RoamingCompanion: React.FC<RoamingCompanionProps> = ({
         const screenH = window.innerHeight;
         // Snap to right edge if in right half, else left edge
         const snapX = prev.x > screenW / 2 ? screenW - 120 : 24;
-        const clampedY = Math.min(Math.max(60, prev.y), screenH - 120);
+        const clampedY = Math.min(Math.max(60, prev.y), screenH - Math.max(120, bottomReserve()));
         return { x: snapX, y: clampedY };
       });
     };

@@ -429,6 +429,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
                 : t('piggy_banks.withdraw_amount_label')
             }
             placeholder={t('common.amount_placeholder')}
+            inputMode="decimal"
             value={amountInputStr}
             onChange={(e) => {
               setAmountInputStr(e.target.value);
@@ -509,6 +510,7 @@ export const PiggyBanksView: React.FC<PiggyBanksViewProps> = ({
               label={t('piggy_banks.target_label')}
               placeholder={t('piggy_banks.target_placeholder')}
               value={newTargetStr}
+              inputMode="decimal"
               onChange={(e) => setNewTargetStr(e.target.value)}
               required
             />

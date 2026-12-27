@@ -57,7 +57,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/40 backdrop-blur-md transition-opacity duration-200"
+      className="fixed inset-0 z-50 flex justify-center px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain bg-black/40 backdrop-blur-md transition-opacity duration-200"
       onClick={(e) => {
         if (closeOnOutsideClick && e.target === e.currentTarget) {
           onClose();
@@ -70,7 +70,7 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className={`w-full ${MAX_WIDTH_CLASSES[maxWidth]} bg-surface-card border border-border-subtle rounded-2xl shadow-xl overflow-hidden flex flex-col my-8 transition-transform duration-200 ${className}`}
+        className={`w-full ${MAX_WIDTH_CLASSES[maxWidth]} bg-surface-card border border-border-subtle rounded-2xl shadow-xl overflow-hidden flex flex-col h-fit my-auto transition-transform duration-200 ${className}`}
       >
         {(title || subtitle) && (
           <div className="flex items-start justify-between p-5 border-b border-border-subtle bg-surface-muted/30">

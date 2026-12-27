@@ -608,6 +608,8 @@
     "items": "items"
   },
   "quick_add": {
+    "need_account": "You need an account before you can save a transaction.",
+    "create_account": "Create an account",
     "title": "Quick New Transaction",
     "subtitle": "Add an entry straight to the ledger",
     "payee_placeholder": "e.g. Lunch, Bakery, Uber, Salary...",

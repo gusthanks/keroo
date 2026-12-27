@@ -93,6 +93,7 @@ keroo/
 ├── .npmrc                        # engine-strict=true (package.json requires Node ^22.22.2 || ^24.15.0 || >=26)
 ├── .claude/
 │   ├── launch.json               # Dev-server launch config (`npm run dev` on port 5173)
+│   ├── skills/                   # UI/UX agent skills (taste, unslop, design engineering, web guidelines); sources and licenses in its README.md
 │   └── commands/
 │       ├── continue.md           # /continue: run the next unfinished roadmap stage
 │       └── mascot-redesign.md    # /mascot-redesign: preserve the raster art and validate asset integration
@@ -110,6 +111,7 @@ keroo/
 │   ├── DATABASE_SCHEMA.md        # Dexie.js 14 IndexedDB tables (12 domain entity tables + 2 singleton configuration tables), indexes, TypeScript schemas
 │   ├── DESIGN_SYSTEM.md          # OKLCH tokens, typography, 1px borders, layout
 │   ├── ROADMAP.md                # 6 sequential stages with granular checkboxes
+│   ├── UX_ANALYSIS.pt-BR.md      # iPhone UI/UX analysis, redesign proposal and open questions (pt-BR)
 │   └── screenshots/              # App screenshots taken with demo data
 ├── api/                          # Vercel Functions (only used when the app is hosted on Vercel; everything else ignores it)
 │   ├── sync.js                   # /api/sync: optional sync endpoint on a PRIVATE Vercel Blob store; 503 when no store is connected

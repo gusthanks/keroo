@@ -608,6 +608,8 @@
     "items": "itens"
   },
   "quick_add": {
+    "need_account": "Para salvar um lançamento, primeiro crie uma conta.",
+    "create_account": "Criar conta",
     "title": "Nova Transação Rápida",
     "subtitle": "Adicione um lançamento direto no livro-caixa",
     "payee_placeholder": "Ex: Almoço, Padaria, Uber, Salário...",

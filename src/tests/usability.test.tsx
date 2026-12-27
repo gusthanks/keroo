@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import { db } from '../db';
-import { seedDemoData } from '../db/seed';
+import { seedCleanSlate, seedDemoData } from '../db/seed';
+import App from '../App';
 import { AccountsView } from '../views/AccountsView';
 import { DashboardView } from '../views/DashboardView';
 import { SubscriptionsView } from '../views/SubscriptionsView';
@@ -242,5 +243,27 @@ describe('Backup reminder', () => {
     );
     await screen.findByTestId('keroo-mascot-container');
     expect(screen.queryByTestId('backup-reminder')).toBeNull();
+  });
+});
+
+describe('Quick add without any account', () => {
+  it('says an account is needed and offers to create one instead of ignoring the save', async () => {
+    localStorage.clear();
+    await seedCleanSlate(db, 'en-US', 'USD', 'Keroo');
+    await db.user_settings.update('global', { onboardingCompleted: true });
+    render(
+      <I18nProvider initialLanguage="en-US">
+        <App />
+      </I18nProvider>
+    );
+
+    const nav = await screen.findByTestId('mobile-bottom-nav');
+    fireEvent.click(within(nav).getByRole('button', { name: 'New Transaction' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('You need an account');
+    expect(screen.getByRole('button', { name: 'Save Transaction' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

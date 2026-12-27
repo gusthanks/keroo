@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header
-      className={`h-16 border-b border-border-subtle bg-surface-card/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 ${className}`}
+      className={`h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-border-subtle bg-surface-card/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 ${className}`}
       data-testid="app-header"
     >
       {/* Left: View Title & Subtitle */}

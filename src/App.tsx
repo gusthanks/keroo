@@ -430,6 +430,22 @@ const MainAppContent: React.FC = () => {
         subtitle={t('quick_add.subtitle')}
         maxWidth="md"
       >
+        {accounts.length === 0 && (
+          <div role="alert" className="mb-4 rounded-xl border border-warning bg-warning-subtle p-3 text-sm text-text-primary">
+            <p>{t('quick_add.need_account')}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => {
+                setIsQuickAddOpen(false);
+                setActiveView('accounts');
+              }}
+            >
+              {t('quick_add.create_account')}
+            </Button>
+          </div>
+        )}
         <form onSubmit={handleSaveQuickTransaction} className="space-y-4">
           <div className="grid grid-cols-2 gap-2 p-1 bg-surface-muted/50 rounded-xl">
             <button
@@ -468,6 +484,7 @@ const MainAppContent: React.FC = () => {
             <Input
               label={t('quick_add.amount_label')}
               placeholder={t('common.amount_placeholder')}
+              inputMode="decimal"
               value={quickAmountStr}
               onChange={(e) => setQuickAmountStr(e.target.value)}
               required
@@ -525,7 +542,7 @@ const MainAppContent: React.FC = () => {
             <Button variant="ghost" onClick={() => setIsQuickAddOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" disabled={accounts.length === 0}>
               {t('common.save_transaction')}
             </Button>
           </div>

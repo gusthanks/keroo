@@ -834,6 +834,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
             <Input
               label={t('common.amount_with_symbol', { symbol: currencySymbol })}
               placeholder={t('common.amount_placeholder')}
+              inputMode="decimal"
               value={txAmountStr}
               onChange={(e) => setTxAmountStr(e.target.value)}
               required
@@ -1063,6 +1064,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
                 : t('accounts.initial_balance_label', { symbol: currencySymbol })
             }
             placeholder={t('common.amount_placeholder')}
+            inputMode="decimal"
             value={newAccBalanceStr}
             onChange={(e) => setNewAccBalanceStr(e.target.value)}
           />
@@ -1090,6 +1092,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({ currency = 'BRL' }) 
               <Input
                 label={t('accounts.limit_label', { symbol: currencySymbol })}
                 placeholder={t('common.amount_placeholder')}
+                inputMode="decimal"
                 value={newAccLimitStr}
                 onChange={(e) => setNewAccLimitStr(e.target.value)}
               />
