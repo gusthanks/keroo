@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, RotateCcw, Sparkles } from 'lucide-react';
 import { db } from '../../db';
-import { seedCleanSlate, seedDemoData } from '../../db/seed';
+import { seedDemoData } from '../../db/demoData';
+import { seedCleanSlate } from '../../db/seed';
 import { useTranslation } from '../../i18n';
 import type { SupportedCurrency, SupportedTheme } from '../../types';
 import { Button } from '../common/Button';

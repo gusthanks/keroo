@@ -13,11 +13,8 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { KerooDatabase, KEROO_DB_SCHEMA_V1 } from '../db';
-import {
-  seedCleanSlate,
-  seedDemoData,
-  CLEAN_SLATE_SEED_CATEGORIES,
-} from '../db/seed';
+import { seedDemoData } from '../db/demoData';
+import { seedCleanSlate, CLEAN_SLATE_SEED_CATEGORIES } from '../db/seed';
 import ptBR from '../i18n/pt-BR.json';
 import enUS from '../i18n/en-US.json';
 import type { SupportedLocale, SupportedCurrency } from '../types';

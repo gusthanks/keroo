@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import { db } from '../db';
-import { seedDemoData } from '../db/seed';
+import { seedDemoData } from '../db/demoData';
 import { BottomNav } from '../components/layout/BottomNav';
 import { CommandPalette } from '../components/command/CommandPalette';
 import { PiggyBanksView } from '../views/PiggyBanksView';

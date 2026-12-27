@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { KerooDatabase, MONETARY_RULES, db as appDb } from '../db';
-import { seedCleanSlate, seedDemoData } from '../db/seed';
+import { seedDemoData } from '../db/demoData';
+import { seedCleanSlate } from '../db/seed';
 import {
   BACKUP_ERROR_CODES,
   BACKUP_FORMAT,

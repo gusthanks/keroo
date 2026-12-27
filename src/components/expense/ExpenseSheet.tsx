@@ -11,6 +11,7 @@ import {
   type ExpenseInput,
 } from '../../db/records';
 import { isLedgerError } from '../../db/ledger';
+import { parseDayOfMonth } from '../../core/accountForms';
 import { allocateInstallmentCents } from '../../core/installments';
 import { applyAutoRules } from '../../core/autoRules';
 import { formatCurrency } from '../../core/currency';
@@ -160,7 +161,7 @@ const ExpenseForm: React.FC<ExpenseSheetProps> = ({ onClose, currency, editId })
     if (busy) return;
     if (cents <= 0) return setError(t('sheet.err_amount'));
     if (split === null && installments > 1) return setError(t('sheet.err_parcels'));
-    const day = (v: string) => (/^\d{1,2}$/.test(v) && +v >= 1 && +v <= 31 ? +v : 0);
+    const day = (v: string) => parseDayOfMonth(v) ?? 0;
     if (needsCycle && (!day(closing) || !day(due))) return setError(t('sheet.err_cycle'));
 
     const category = categories.find((c) => c.id === categoryId);

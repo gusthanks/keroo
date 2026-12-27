@@ -12,10 +12,8 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { KerooDatabase } from '../db';
-import {
-  seedCleanSlate,
-  seedDemoData,
-} from '../db/seed';
+import { seedDemoData } from '../db/demoData';
+import { seedCleanSlate } from '../db/seed';
 import type {
   Account,
   CategoryGroup,

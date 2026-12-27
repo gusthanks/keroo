@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { db } from '../../db';
-import { seedCleanSlate, seedDemoData } from '../../db/seed';
+import { seedDemoData } from '../../db/demoData';
+import { seedCleanSlate } from '../../db/seed';
 import { useTranslation } from '../../i18n';
 import { defaultCurrencyFor } from '../../core/currency';
 import { requestPersistentStorage } from '../../core/backup';

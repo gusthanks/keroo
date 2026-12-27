@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import { db } from '../db';
-import { seedDemoData } from '../db/seed';
+import { seedDemoData } from '../db/demoData';
 import { DashboardView } from '../views/DashboardView';
 import { AccountsView } from '../views/AccountsView';
 import { CreditCardsView } from '../views/CreditCardsView';
